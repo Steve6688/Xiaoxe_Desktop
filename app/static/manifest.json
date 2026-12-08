@@ -1,16 +1,16 @@
 {
-  "name": "销售个人工作台",
-  "short_name": "销售工作台",
-  "description": "iPhone / Mac 通用销售个人工作台，支持飞书审批与待回款推送",
+  "name": "Mia的业务工作台",
+  "short_name": "Mia工作台",
+  "description": "iPhone / Mac 通用个人业务工作台，支持飞书待审批分类推送与待回款任务",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
-  "theme_color": "#2563eb",
+  "theme_color": "#6366f1",
   "icons": [
     {
-      "src": "/static/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/static/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

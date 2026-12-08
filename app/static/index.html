@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="销售工作台" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-title" content="Mia的业务工作台" />
+  <meta name="theme-color" content="#6366f1" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" href="/static/icon.svg" />
-  <title>销售个人工作台</title>
+  <link rel="icon" type="image/png" href="/static/icon.png" />
+  <link rel="apple-touch-icon" href="/static/icon.png" />
+  <title>Mia的业务工作台</title>
   <style>
     :root {
       --bg: #f5f7fb;
@@ -111,7 +112,22 @@
       display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px;
       font-weight: 700; font-size: 16px;
     }
-    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .brand-avatar {
+      width: 36px; height: 36px; border-radius: 11px; object-fit: cover;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25); flex-shrink: 0;
+    }
+    .login-avatar {
+      width: 72px; height: 72px; border-radius: 20px; object-fit: cover;
+      margin: 0 auto 12px; display: block;
+      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.25);
+    }
+    .nav-label { display: flex; align-items: center; gap: 9px; }
+    .nav-icon {
+      width: 26px; height: 26px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .nav-icon svg { width: 16px; height: 16px; }
     .nav-item {
       display: flex; align-items: center; justify-content: space-between;
       padding: 10px 12px; border-radius: 10px; cursor: pointer;
@@ -281,8 +297,8 @@
   <!-- Login Screen -->
   <div id="login-screen" style="display:none;">
     <div class="login-card">
-      <img src="/static/icon.svg" alt="icon" />
-      <h1>销售个人工作台</h1>
+      <video class="login-avatar" src="/static/avatar.mp4" poster="/static/icon.png" autoplay loop muted playsinline></video>
+      <h1>Mia的业务工作台</h1>
       <p>输入访问 PIN 码（默认 8888）</p>
       <input id="pin-input" class="pin-input" type="password" inputmode="numeric" placeholder="••••" value="8888" />
       <button class="btn btn-primary btn-block" onclick="doLogin()">进入工作台</button>
@@ -295,38 +311,78 @@
     <!-- Mac Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <img src="/static/icon.svg" alt="logo" />
-        <span>销售工作台</span>
+        <video class="brand-avatar" src="/static/avatar.mp4" poster="/static/icon.png" autoplay loop muted playsinline></video>
+        <span>Mia的业务工作台</span>
       </div>
       <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
-        <span>📊 今日总览</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#eef2ff;color:#6366f1;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="14" y="3" width="7" height="5" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="14" y="12" width="7" height="9" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="3" y="16" width="7" height="5" rx="2" fill="currentColor" fill-opacity=".18"/></svg>
+          </span>
+          <span>今日总览</span>
+        </span>
       </div>
       <div class="nav-item" data-view="todos" onclick="switchView('todos')">
-        <span>🔥 每日紧急待办</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#fef2f2;color:#f43f5e;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg>
+          </span>
+          <span>每日紧急待办</span>
+        </span>
         <span class="badge" id="nav-badge-todos">0</span>
       </div>
       <div class="nav-item" data-view="after_sales" onclick="switchView('after_sales')">
-        <span>🛠️ 重点售后跟进</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#fff7ed;color:#f97316;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg>
+          </span>
+          <span>重点售后跟进</span>
+        </span>
         <span class="badge" id="nav-badge-after">0</span>
       </div>
       <div class="nav-item" data-view="customers" onclick="switchView('customers')">
-        <span>🤝 A/B 类客户</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#fdf2f8;color:#ec4899;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10.5c0 5.5-7 10-7 10Z" fill="currentColor" fill-opacity=".18"/></svg>
+          </span>
+          <span>A/B 类客户</span>
+        </span>
         <span class="badge" id="nav-badge-cust">0</span>
       </div>
       <div class="nav-item" data-view="approvals" onclick="switchView('approvals')">
-        <span>📦 硬件采购V3审批</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#fffbeb;color:#eab308;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" fill="currentColor" fill-opacity=".15"/><rect x="9" y="3" width="6" height="4" rx="1.5"/><path d="M9 12h6M9 16h4"/></svg>
+          </span>
+          <span>飞书待审批推送</span>
+        </span>
         <span class="badge" id="nav-badge-appr">0</span>
       </div>
       <div class="nav-item" data-view="payments" onclick="switchView('payments')">
-        <span>💰 待回款客户任务</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#ecfdf5;color:#10b981;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9.5 9.5L12 12l2.5-2.5M9 13h6M9 16h6M12 12v5"/></svg>
+          </span>
+          <span>待回款客户任务</span>
+        </span>
         <span class="badge" id="nav-badge-pay">0</span>
       </div>
       <div class="nav-item" data-view="notes" onclick="switchView('notes')">
-        <span>📝 明日反馈随手记</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#f5f3ff;color:#8b5cf6;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg>
+          </span>
+          <span>明日反馈随手记</span>
+        </span>
         <span class="badge" id="nav-badge-notes">0</span>
       </div>
       <div class="nav-item" data-view="settings" onclick="switchView('settings')">
-        <span>⚙️ WorkBuddy 接口</span>
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#f0f9ff;color:#0ea5e9;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
+          </span>
+          <span>WorkBuddy 接口</span>
+        </span>
       </div>
       <div class="sidebar-footer">
         <button class="btn btn-ghost btn-sm" style="flex:1" onclick="toggleTheme()">🌗 主题</button>
@@ -519,7 +575,7 @@
         todos: ["每日紧急待办", `待完成 ${DATA.summary.urgent_pending} 项`],
         after_sales: ["重点客户售后跟进", `跟进中/待处理 ${DATA.summary.after_sales_open} 项`],
         customers: ["A / B 类客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed}`],
-        approvals: ["硬件采购 V3 待处理审批", `最近推送：${DATA.sync_info.last_approval_sync || "暂无"}`],
+        approvals: ["飞书已发起待审批推送", `按飞书审批类别分类 · 最近推送：${DATA.sync_info.last_approval_sync || "暂无"}`],
         payments: ["待回款客户任务（按客户聚合）", `最近推送：${DATA.sync_info.last_payment_sync || "暂无"}`],
         notes: ["明日反馈问题随手记", "到次日自动置顶提醒，可一键转入紧急待办"],
         settings: ["WorkBuddy 联调 & 接口配置", "将下方接口发给 WorkBuddy 或开源飞书 MCP 即可定时推送"],
@@ -565,7 +621,7 @@
             <div class="kpi-val danger">${s.urgent_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('approvals')">
-            <div class="kpi-label">📦 采购V3审批中</div>
+            <div class="kpi-label">📋 飞书待审批</div>
             <div class="kpi-val warning">${s.approvals_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('payments')">
@@ -704,7 +760,7 @@
       // On mobile, let user switch between Approvals and Payments easily
       const switcher = window.innerWidth <= 900 ? `
         <div class="sub-tabs">
-          <button class="sub-tab ${FEISHU_SUBTAB === "approvals" ? "active" : ""}" onclick="FEISHU_SUBTAB='approvals';renderCurrentView()">📦 硬件采购V3审批 (${DATA.summary.approvals_pending})</button>
+          <button class="sub-tab ${FEISHU_SUBTAB === "approvals" ? "active" : ""}" onclick="FEISHU_SUBTAB='approvals';renderCurrentView()">📋 飞书待审批 (${DATA.summary.approvals_pending})</button>
           <button class="sub-tab ${FEISHU_SUBTAB === "payments" ? "active" : ""}" onclick="FEISHU_SUBTAB='payments';renderCurrentView()">💰 待回款任务 (${DATA.summary.payments_pending})</button>
           <button class="sub-tab ${FEISHU_SUBTAB === "settings" ? "active" : ""}" onclick="switchView('settings')">⚙️ 接口</button>
         </div>
@@ -716,32 +772,42 @@
     }
 
     function renderApprovalsPanel(compact = false) {
-      const items = compact ? DATA.approvals.filter(x => x.status === "pending").slice(0, 4) : DATA.approvals;
+      const groups = compact ? (DATA.approval_groups || []).filter(g => g.pending_count > 0).slice(0, 3) : (DATA.approval_groups || []);
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">📦 硬件采购 V3 审批（近7天） <span class="badge badge-warning">${DATA.summary.approvals_pending}</span></div>
+            <div class="panel-title">📋 飞书已发起待审批（近7天 · 按类别分类） <span class="badge badge-warning">${DATA.summary.approvals_pending}</span></div>
             <button class="btn btn-ghost btn-sm" onclick="switchView('settings')">WorkBuddy 接口</button>
           </div>
-          ${items.length === 0 ? `<div class="empty">暂无审批中的硬件采购 V3 申请</div>` : `
+          ${groups.length === 0 ? `<div class="empty">暂无审批中的飞书申请（每日 10:00 自动同步）</div>` : `
             <div class="list">
-              ${items.map(a => `
+              ${groups.map(g => `
                 <div class="card">
-                  <div class="card-top">
-                    <div class="card-title">${esc(a.title)}</div>
-                    <span class="badge ${a.status === "pending" ? "badge-warning" : "badge-success"}">${a.status === "pending" ? "审批中" : "已结束"}</span>
+                  <div class="card-top" style="margin-bottom:8px;">
+                    <div class="card-title">🏷️ ${esc(g.approval_type)}</div>
+                    <span class="badge ${g.pending_count > 0 ? "badge-warning" : "badge-success"}">审批中 ${g.pending_count} / 共 ${g.total_count}</span>
                   </div>
-                  <div class="card-meta">
-                    ${a.amount ? `<span>💵 ${esc(a.amount)}</span>` : ""}
-                    ${a.apartment_name ? `<span>🏢 ${esc(a.apartment_name)}</span>` : ""}
-                    <span>🕒 发起：${esc(a.submitted_at)}</span>
-                  </div>
-                  ${a.detail ? `<div class="card-desc">${esc(a.detail)}</div>` : ""}
-                  <div class="card-actions">
-                    <button class="btn ${a.is_followed ? "btn-success" : "btn-ghost"} btn-sm" onclick="toggleApprovalFollow(${a.id}, ${!a.is_followed})">
-                      ${a.is_followed ? "✅ 已催办跟进" : "🔔 标记已催办"}
-                    </button>
-                    ${a.feishu_url ? `<a class="btn btn-ghost btn-sm" href="${esc(a.feishu_url)}" target="_blank">打开飞书审批 ↗</a>` : ""}
+                  <div class="list">
+                    ${g.items.map(a => `
+                      <div style="padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);">
+                        <div class="card-top">
+                          <div style="font-weight:600;">${esc(a.title)}</div>
+                          <span class="badge ${a.status === "pending" ? "badge-warning" : "badge-success"}">${a.status === "pending" ? "审批中" : "已结束"}</span>
+                        </div>
+                        <div class="card-meta">
+                          ${a.amount ? `<span>💵 ${esc(a.amount)}</span>` : ""}
+                          ${a.apartment_name ? `<span>🏢 ${esc(a.apartment_name)}</span>` : ""}
+                          <span>🕒 发起：${esc(a.submitted_at)}</span>
+                        </div>
+                        ${a.detail ? `<div class="card-desc">${esc(a.detail)}</div>` : ""}
+                        <div class="card-actions">
+                          <button class="btn ${a.is_followed ? "btn-success" : "btn-ghost"} btn-sm" onclick="toggleApprovalFollow(${a.id}, ${!a.is_followed})">
+                            ${a.is_followed ? "✅ 已催办跟进" : "🔔 标记已催办"}
+                          </button>
+                          ${a.feishu_url ? `<a class="btn btn-ghost btn-sm" href="${esc(a.feishu_url)}" target="_blank">打开飞书审批 ↗</a>` : ""}
+                        </div>
+                      </div>
+                    `).join("")}
                   </div>
                 </div>
               `).join("")}

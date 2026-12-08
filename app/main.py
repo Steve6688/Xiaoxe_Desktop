@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.db import db_cursor, init_db, seed_demo_data
+from app.db import clear_all_data, db_cursor, init_db, seed_demo_data
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
@@ -19,12 +19,12 @@ WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
-    title="销售个人工作台 API (iPhone / Mac / WorkBuddy)",
+    title="Mia的业务工作台 API (iPhone / Mac / WorkBuddy)",
     description=(
-        "面向销售人员的个人工作台后端接口，支持每日紧急待办、重点客户售后跟进、A/B类客户管理与成交归档、"
-        "明日反馈随手记，以及供 WorkBuddy / 开源飞书 MCP 定时推送的「硬件采购V3审批」与「飞书待回款任务」Webhook。"
+        "Mia的个人业务工作台后端接口，支持每日紧急待办、重点客户售后跟进、A/B类客户管理与成交归档、"
+        "明日反馈随手记，以及供 WorkBuddy / 开源飞书 MCP 定时推送的「飞书已发起待审批（按审批类别分类）」与「飞书待回款任务」Webhook。"
     ),
-    version="1.0.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -238,6 +238,22 @@ def get_dashboard():
         tomorrow_notes = [dict(r) for r in cur.execute("SELECT * FROM tomorrow_notes ORDER BY is_done ASC, target_date ASC, id DESC").fetchall()]
         settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM app_settings").fetchall()}
 
+    # Group approvals by approval_type (飞书审批类别)
+    appr_map = defaultdict(list)
+    for a in approvals:
+        cat = (a.get("approval_type") or "未分类审批").strip() or "未分类审批"
+        appr_map[cat].append(a)
+    approval_groups = [
+        {
+            "approval_type": cat,
+            "pending_count": sum(1 for x in items if x["status"] == "pending"),
+            "total_count": len(items),
+            "items": items,
+        }
+        for cat, items in appr_map.items()
+    ]
+    approval_groups.sort(key=lambda g: (-g["pending_count"], g["approval_type"]))
+
     # Group payment tasks by customer_name
     grouped_map = defaultdict(list)
     for t in payment_tasks:
@@ -273,6 +289,7 @@ def get_dashboard():
         "customers_b": customers_b,
         "customers_closed": customers_closed,
         "approvals": approvals,
+        "approval_groups": approval_groups,
         "payment_tasks": payment_tasks,
         "payment_groups": payment_groups,
         "tomorrow_notes": tomorrow_notes,
@@ -800,6 +817,12 @@ def update_settings(body: SettingsUpdate):
                 "INSERT INTO app_settings (key, value) VALUES ('feishu_bot_webhook', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (body.feishu_bot_webhook.strip(),),
             )
+    return {"ok": True}
+
+
+@app.post("/api/admin/clear-all", tags=["系统"], dependencies=[Depends(verify_auth)])
+def admin_clear_all():
+    clear_all_data()
     return {"ok": True}
 
 
