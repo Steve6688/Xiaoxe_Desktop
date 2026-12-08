@@ -831,11 +831,14 @@ def admin_clear_all():
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+NO_CACHE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
+
+
 @app.get("/manifest.json", include_in_schema=False)
 def manifest():
-    return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json")
+    return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
 
 
 @app.get("/", include_in_schema=False)
 def index():
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE_HEADERS)
