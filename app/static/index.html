@@ -261,11 +261,15 @@
       grid-template-columns: repeat(5, 1fr);
     }
     .mobile-tab {
-      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
       font-size: 11px; color: var(--text-2); padding: 4px 2px; cursor: pointer;
     }
     .mobile-tab.active { color: var(--primary); font-weight: 600; }
-    .mobile-tab-icon { font-size: 18px; line-height: 1.1; }
+    .mobile-tab-icon {
+      width: 26px; height: 26px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .mobile-tab-icon svg { width: 16px; height: 16px; }
 
     /* Toast */
     #toast {
@@ -414,19 +418,29 @@
   <!-- iPhone Bottom Tab Bar -->
   <nav class="mobile-nav" id="mobile-nav" style="display:none;">
     <div class="mobile-tab active" data-view="dashboard" onclick="switchView('dashboard')">
-      <span class="mobile-tab-icon">📊</span><span>总览</span>
+      <span class="mobile-tab-icon" style="background:rgba(99,102,241,0.16);color:#6366f1;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="14" y="3" width="7" height="5" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="14" y="12" width="7" height="9" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="3" y="16" width="7" height="5" rx="2" fill="currentColor" fill-opacity=".18"/></svg>
+      </span><span>总览</span>
     </div>
     <div class="mobile-tab" data-view="customers" onclick="switchView('customers')">
-      <span class="mobile-tab-icon">🤝</span><span>客户</span>
+      <span class="mobile-tab-icon" style="background:rgba(236,72,153,0.16);color:#ec4899;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10.5c0 5.5-7 10-7 10Z" fill="currentColor" fill-opacity=".18"/></svg>
+      </span><span>客户</span>
     </div>
     <div class="mobile-tab" data-view="approvals" onclick="switchView('approvals')">
-      <span class="mobile-tab-icon">📦</span><span>审批/回款</span>
+      <span class="mobile-tab-icon" style="background:rgba(234,179,8,0.16);color:#eab308;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" fill="currentColor" fill-opacity=".15"/><rect x="9" y="3" width="6" height="4" rx="1.5"/><path d="M9 12h6M9 16h4"/></svg>
+      </span><span>审批/回款</span>
     </div>
     <div class="mobile-tab" data-view="after_sales" onclick="switchView('after_sales')">
-      <span class="mobile-tab-icon">🛠️</span><span>售后</span>
+      <span class="mobile-tab-icon" style="background:rgba(249,115,22,0.16);color:#f97316;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg>
+      </span><span>售后</span>
     </div>
     <div class="mobile-tab" data-view="notes" onclick="switchView('notes')">
-      <span class="mobile-tab-icon">📝</span><span>随手记</span>
+      <span class="mobile-tab-icon" style="background:rgba(139,92,246,0.16);color:#8b5cf6;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg>
+      </span><span>随手记</span>
     </div>
   </nav>
 
