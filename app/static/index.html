@@ -459,6 +459,7 @@
   <div id="toast"></div>
 
   <script>
+    const CLIENT_VERSION = "20261208-2335";
     let PIN = localStorage.getItem("wb_pin") || "";
     let DATA = null;
     let LAST_REFRESH_AT = "";
@@ -550,6 +551,10 @@
     async function loadDashboard(withToast = false) {
       try {
         DATA = await api("/api/dashboard");
+        if (DATA.app_version && DATA.app_version !== CLIENT_VERSION) {
+          window.location.replace(window.location.pathname + "?v=" + encodeURIComponent(DATA.app_version));
+          return;
+        }
         LAST_REFRESH_AT = formatDateTimeHM(new Date());
         updateBadges();
         renderCurrentView();

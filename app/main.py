@@ -15,6 +15,7 @@ from app.db import clear_all_data, db_cursor, init_db, seed_demo_data
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
+APP_VERSION = "20261208-2335"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -203,7 +204,7 @@ class SettingsUpdate(BaseModel):
 
 @app.get("/api/health", tags=["系统"])
 def health():
-    return {"status": "ok", "time": now_iso()}
+    return {"status": "ok", "version": APP_VERSION, "time": now_iso()}
 
 
 @app.post("/api/auth/verify", tags=["系统"])
@@ -264,6 +265,7 @@ def get_dashboard():
     due_notes = [n for n in tomorrow_notes if not n["is_done"] and not n["is_promoted"] and n["target_date"] <= today]
 
     return {
+        "app_version": APP_VERSION,
         "today": today,
         "summary": {
             "urgent_pending": sum(1 for x in todos if not x["is_done"]),
