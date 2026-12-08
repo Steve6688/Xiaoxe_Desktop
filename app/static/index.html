@@ -13,53 +13,85 @@
   <title>Mia的业务工作台</title>
   <style>
     :root {
-      --bg: #f5f7fb;
-      --surface: #ffffff;
-      --surface-2: #f1f5f9;
-      --border: #e2e8f0;
+      --bg: #eef2ff;
+      --bg-mesh: radial-gradient(circle at 12% 10%, rgba(129, 140, 248, 0.22) 0%, transparent 45%),
+                 radial-gradient(circle at 88% 18%, rgba(244, 114, 182, 0.18) 0%, transparent 42%),
+                 radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.16) 0%, transparent 50%),
+                 #f4f6fb;
+      --surface: rgba(255, 255, 255, 0.68);
+      --surface-solid: #ffffff;
+      --surface-2: rgba(255, 255, 255, 0.52);
+      --border: rgba(255, 255, 255, 0.72);
+      --border-subtle: rgba(148, 163, 184, 0.22);
       --text: #0f172a;
       --text-2: #475569;
       --text-3: #94a3b8;
-      --primary: #2563eb;
-      --primary-soft: #eff6ff;
-      --danger: #ef4444;
-      --danger-soft: #fef2f2;
+      --primary: #4f46e5;
+      --primary-soft: rgba(99, 102, 241, 0.14);
+      --danger: #f43f5e;
+      --danger-soft: rgba(244, 63, 94, 0.13);
       --warning: #f59e0b;
-      --warning-soft: #fffbeb;
+      --warning-soft: rgba(245, 158, 11, 0.14);
       --success: #10b981;
-      --success-soft: #ecfdf5;
-      --purple: #7c3aed;
-      --purple-soft: #f5f3ff;
-      --radius: 14px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --purple: #8b5cf6;
+      --purple-soft: rgba(139, 92, 246, 0.14);
+      --radius: 20px;
+      --glass-shadow: 0 8px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
     [data-theme="dark"] {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --border: #263244;
+      --bg: #070b14;
+      --bg-mesh: radial-gradient(circle at 15% 12%, rgba(99, 102, 241, 0.22) 0%, transparent 45%),
+                 radial-gradient(circle at 85% 20%, rgba(236, 72, 153, 0.16) 0%, transparent 42%),
+                 radial-gradient(circle at 50% 88%, rgba(14, 165, 233, 0.14) 0%, transparent 50%),
+                 #070b14;
+      --surface: rgba(17, 24, 39, 0.62);
+      --surface-solid: #111827;
+      --surface-2: rgba(30, 41, 59, 0.52);
+      --border: rgba(255, 255, 255, 0.12);
+      --border-subtle: rgba(148, 163, 184, 0.14);
       --text: #f8fafc;
       --text-2: #cbd5e1;
       --text-3: #64748b;
-      --primary: #3b82f6;
-      --primary-soft: rgba(59, 130, 246, 0.16);
-      --danger: #f87171;
-      --danger-soft: rgba(248, 113, 113, 0.15);
+      --primary: #6366f1;
+      --primary-soft: rgba(99, 102, 241, 0.2);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.16);
       --warning: #fbbf24;
-      --warning-soft: rgba(251, 191, 36, 0.15);
+      --warning-soft: rgba(251, 191, 36, 0.16);
       --success: #34d399;
-      --success-soft: rgba(52, 211, 153, 0.15);
+      --success-soft: rgba(52, 211, 153, 0.16);
       --purple: #a78bfa;
-      --purple-soft: rgba(167, 139, 250, 0.15);
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --purple-soft: rgba(167, 139, 250, 0.18);
+      --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0; padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      background: var(--bg); color: var(--text);
+      margin: 0; padding: 0; min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      background: var(--bg-mesh); background-attachment: fixed; color: var(--text);
       font-size: 14px; line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: contain;
+    }
+    @keyframes viewEnter {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.92) translateY(12px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .view-enter { animation: viewEnter 0.32s var(--spring) both; will-change: transform, opacity; }
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--border);
+      box-shadow: var(--glass-shadow);
     }
     button, input, textarea, select {
       font-family: inherit; font-size: 14px; color: inherit;
@@ -87,12 +119,22 @@
     }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 8px 14px; border-radius: 10px; border: 1px solid transparent;
-      cursor: pointer; font-weight: 500; transition: all 0.15s;
+      padding: 8px 14px; border-radius: 12px; border: 1px solid transparent;
+      cursor: pointer; font-weight: 600;
+      transition: transform 0.18s var(--bounce), background 0.18s var(--spring), box-shadow 0.18s var(--spring), filter 0.15s;
+      user-select: none;
     }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { filter: brightness(1.08); }
-    .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn:active { transform: scale(0.94); }
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: #fff; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255,255,255,0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-ghost {
+      background: var(--surface); color: var(--text); border-color: var(--border-subtle);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);
+    }
     .btn-ghost:hover { border-color: var(--primary); }
     .btn-success { background: var(--success-soft); color: var(--success); border-color: transparent; }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
@@ -103,7 +145,10 @@
     /* App Layout */
     .app { display: flex; min-height: 100vh; }
     .sidebar {
-      width: 232px; flex-shrink: 0; background: var(--surface);
+      width: 242px; flex-shrink: 0;
+      background: var(--surface);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
       border-right: 1px solid var(--border); padding: 18px 12px;
       display: flex; flex-direction: column; gap: 4px;
       position: sticky; top: 0; height: 100vh;
@@ -163,12 +208,18 @@
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px;
     }
     .kpi-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 14px 16px; box-shadow: var(--shadow); cursor: pointer; transition: transform 0.12s;
+      background: var(--surface);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 15px 16px; box-shadow: var(--glass-shadow); cursor: pointer;
+      transition: transform 0.22s var(--bounce), border-color 0.2s, box-shadow 0.2s;
+      user-select: none;
     }
-    .kpi-card:hover { transform: translateY(-1px); border-color: var(--primary); }
-    .kpi-label { font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
-    .kpi-val { font-size: 24px; font-weight: 700; }
+    .kpi-card:hover { transform: translateY(-2px); border-color: rgba(99, 102, 241, 0.45); }
+    .kpi-card:active { transform: scale(0.95); }
+    .kpi-label { font-size: 12px; color: var(--text-2); margin-bottom: 8px; display: flex; align-items: center; gap: 7px; font-weight: 500; }
+    .kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
     .kpi-val.danger { color: var(--danger); }
     .kpi-val.warning { color: var(--warning); }
     .kpi-val.primary { color: var(--primary); }
@@ -177,8 +228,11 @@
     /* Dashboard 2-col */
     .dash-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
     .panel {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+      background: var(--surface);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; box-shadow: var(--glass-shadow);
       margin-bottom: 16px;
     }
     .panel-header {
@@ -188,10 +242,13 @@
     .panel-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
     .list { display: flex; flex-direction: column; gap: 10px; }
     .card {
-      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
-      background: var(--bg); transition: border-color 0.12s;
+      border: 1px solid var(--border-subtle); border-radius: 15px; padding: 13px 14px;
+      background: var(--surface-2);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.2s var(--bounce), border-color 0.18s;
     }
-    .card:hover { border-color: var(--primary); }
+    .card:hover { border-color: rgba(99, 102, 241, 0.45); }
+    .card:active { transform: scale(0.985); }
     .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .card-title { font-weight: 600; font-size: 14px; }
     .card-title.done { text-decoration: line-through; color: var(--text-3); }
@@ -230,9 +287,11 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: 100%; max-width: 460px; background: var(--surface);
-      border-radius: 18px; padding: 20px; border: 1px solid var(--border);
+      width: 100%; max-width: 460px; background: var(--surface-solid);
+      backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-radius: 22px; padding: 20px; border: 1px solid var(--border);
       max-height: 90vh; overflow-y: auto;
+      animation: modalPop 0.28s var(--bounce) both;
     }
     .modal h3 { margin: 0 0 14px; font-size: 17px; }
     .form-group { margin-bottom: 12px; }
@@ -247,24 +306,34 @@
     /* Floating Quick Note Button */
     .fab {
       position: fixed; right: 20px; bottom: 24px; z-index: 400;
-      background: var(--primary); color: #fff; border: none;
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); color: #fff; border: 1px solid rgba(255,255,255,0.28);
       border-radius: 999px; padding: 12px 18px; font-weight: 600;
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35); cursor: pointer;
-      display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 10px 26px rgba(79, 70, 229, 0.38), inset 0 1px 0 rgba(255,255,255,0.35);
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+      transition: transform 0.2s var(--bounce);
     }
+    .fab:active { transform: scale(0.92); }
 
-    /* Mobile Bottom Tab Bar */
+    /* Mobile Bottom Tab Bar — iOS Liquid Glass Floating Pill */
     .mobile-nav {
-      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 500;
-      background: var(--surface); border-top: 1px solid var(--border);
-      padding: 6px 4px calc(6px + var(--safe-bottom));
+      display: none; position: fixed; left: 12px; right: 12px; bottom: calc(10px + var(--safe-bottom)); z-index: 500;
+      background: var(--surface);
+      backdrop-filter: blur(28px) saturate(200%);
+      -webkit-backdrop-filter: blur(28px) saturate(200%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 12px 34px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      padding: 7px 6px;
       grid-template-columns: repeat(5, 1fr);
     }
     .mobile-tab {
       display: flex; flex-direction: column; align-items: center; gap: 3px;
       font-size: 11px; color: var(--text-2); padding: 4px 2px; cursor: pointer;
+      border-radius: 16px; transition: transform 0.2s var(--bounce), background 0.18s;
+      user-select: none;
     }
-    .mobile-tab.active { color: var(--primary); font-weight: 600; }
+    .mobile-tab:active { transform: scale(0.88); }
+    .mobile-tab.active { color: var(--primary); font-weight: 600; background: var(--primary-soft); }
     .mobile-tab-icon {
       width: 26px; height: 26px; border-radius: 8px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -293,7 +362,7 @@
       .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       .dash-grid { grid-template-columns: 1fr; }
       .mobile-nav { display: grid; }
-      .fab { bottom: calc(74px + var(--safe-bottom)); right: 16px; }
+      .fab { bottom: calc(88px + var(--safe-bottom)); right: 16px; }
     }
   </style>
 </head>
@@ -402,8 +471,13 @@
           <div class="topbar-sub" id="page-sub">加载中...</div>
         </div>
         <div class="topbar-actions">
-          <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌗</button>
-          <button class="btn btn-ghost btn-sm" onclick="loadDashboard(true)">🔄 刷新</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" aria-label="切换主题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="currentColor" fill-opacity=".18"/></svg>
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="loadDashboard(true)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            刷新
+          </button>
           <button class="btn btn-primary btn-sm" id="primary-add-btn" onclick="openContextualAdd()">＋ 新增</button>
         </div>
       </div>
@@ -459,7 +533,16 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261208-2335";
+    const CLIENT_VERSION = "20261208-2342";
+    const ICONS = {
+      todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
+      after_sales: `<span class="nav-icon" style="background:rgba(249,115,22,0.14);color:#f97316;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg></span>`,
+      customers: `<span class="nav-icon" style="background:rgba(236,72,153,0.14);color:#ec4899;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10.5c0 5.5-7 10-7 10Z" fill="currentColor" fill-opacity=".18"/></svg></span>`,
+      approvals: `<span class="nav-icon" style="background:rgba(234,179,8,0.14);color:#eab308;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" fill="currentColor" fill-opacity=".15"/><rect x="9" y="3" width="6" height="4" rx="1.5"/><path d="M9 12h6M9 16h4"/></svg></span>`,
+      payments: `<span class="nav-icon" style="background:rgba(16,185,129,0.14);color:#10b981;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9.5 9.5L12 12l2.5-2.5M9 13h6M9 16h6M12 12v5"/></svg></span>`,
+      notes: `<span class="nav-icon" style="background:rgba(139,92,246,0.14);color:#8b5cf6;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg></span>`,
+      settings: `<span class="nav-icon" style="background:rgba(14,165,233,0.14);color:#0ea5e9;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg></span>`,
+    };
     let PIN = localStorage.getItem("wb_pin") || "";
     let DATA = null;
     let LAST_REFRESH_AT = "";
@@ -616,6 +699,9 @@
       document.getElementById("page-sub").textContent = sub;
 
       const root = document.getElementById("content");
+      root.classList.remove("view-enter");
+      void root.offsetWidth;
+      root.classList.add("view-enter");
       if (CURRENT_VIEW === "dashboard") root.innerHTML = renderDashboard();
       else if (CURRENT_VIEW === "todos") root.innerHTML = renderTodosPanel(false);
       else if (CURRENT_VIEW === "after_sales") root.innerHTML = renderAfterSalesPanel();
@@ -648,19 +734,19 @@
         ${dueHtml}
         <div class="kpi-grid">
           <div class="kpi-card" onclick="switchView('todos')">
-            <div class="kpi-label">🔥 今日紧急待办</div>
+            <div class="kpi-label">${ICONS.todos}<span>今日紧急待办</span></div>
             <div class="kpi-val danger">${s.urgent_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('approvals')">
-            <div class="kpi-label">📋 飞书待审批</div>
+            <div class="kpi-label">${ICONS.approvals}<span>飞书待审批</span></div>
             <div class="kpi-val warning">${s.approvals_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('payments')">
-            <div class="kpi-label">💰 待回款任务</div>
+            <div class="kpi-label">${ICONS.payments}<span>待回款任务</span></div>
             <div class="kpi-val primary">${s.payments_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('customers')">
-            <div class="kpi-label">🤝 A类可成交客户</div>
+            <div class="kpi-label">${ICONS.customers}<span>A类可成交客户</span></div>
             <div class="kpi-val success">${s.customers_a}</div>
           </div>
         </div>
@@ -682,7 +768,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">🔥 每日紧急待办 <span class="badge badge-danger">${DATA.summary.urgent_pending}</span></div>
+            <div class="panel-title">${ICONS.todos}<span>每日紧急待办</span> <span class="badge badge-danger">${DATA.summary.urgent_pending}</span></div>
             <button class="btn btn-primary btn-sm" onclick="openTodoModal()">＋ 新增待办</button>
           </div>
           ${items.length === 0 ? `<div class="empty">今日紧急待办已全部清空 🎉</div>` : `
@@ -720,7 +806,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">🛠️ 重点客户售后跟进 <span class="badge badge-warning">${DATA.summary.after_sales_open}</span></div>
+            <div class="panel-title">${ICONS.after_sales}<span>重点客户售后跟进</span> <span class="badge badge-warning">${DATA.summary.after_sales_open}</span></div>
             <button class="btn btn-primary btn-sm" onclick="openAfterSaleModal()">＋ 新增售后</button>
           </div>
           ${items.length === 0 ? `<div class="empty">暂无待处理售后问题</div>` : `
@@ -807,7 +893,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">📋 飞书已发起待审批（近7天 · 按类别分类） <span class="badge badge-warning">${DATA.summary.approvals_pending}</span></div>
+            <div class="panel-title">${ICONS.approvals}<span>飞书已发起待审批（近7天 · 按类别）</span> <span class="badge badge-warning">${DATA.summary.approvals_pending}</span></div>
             <button class="btn btn-ghost btn-sm" onclick="switchView('settings')">WorkBuddy 接口</button>
           </div>
           ${groups.length === 0 ? `<div class="empty">暂无审批中的飞书申请（每日 10:00 自动同步）</div>` : `
@@ -853,7 +939,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">💰 待回款客户任务（按客户聚合） <span class="badge badge-primary">${DATA.summary.payments_pending}</span></div>
+            <div class="panel-title">${ICONS.payments}<span>待回款客户任务（按客户聚合）</span> <span class="badge badge-primary">${DATA.summary.payments_pending}</span></div>
             <button class="btn btn-ghost btn-sm" onclick="switchView('settings')">WorkBuddy 接口</button>
           </div>
           ${groups.length === 0 ? `<div class="empty">暂无待回款客户任务</div>` : `
@@ -893,7 +979,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">📝 明日反馈问题随手记</div>
+            <div class="panel-title">${ICONS.notes}<span>明日反馈问题随手记</span></div>
             <button class="btn btn-primary btn-sm" onclick="openNoteModal()">＋ 记一条</button>
           </div>
           ${DATA.tomorrow_notes.length === 0 ? `<div class="empty">暂无随手记，点击右下角「＋ 明日速记」随时记录</div>` : `
