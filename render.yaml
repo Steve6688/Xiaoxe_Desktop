@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: sales-workbench
+    runtime: docker
+    plan: free
+    envVars:
+      - key: WORKBENCH_PIN
+        value: "8888"
+      - key: WORKBENCH_API_KEY
+        value: "wb_sales_2026_secret"

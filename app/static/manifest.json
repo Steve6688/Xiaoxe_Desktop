@@ -1,0 +1,17 @@
+{
+  "name": "销售个人工作台",
+  "short_name": "销售工作台",
+  "description": "iPhone / Mac 通用销售个人工作台，支持飞书审批与待回款推送",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

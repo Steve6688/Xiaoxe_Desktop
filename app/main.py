@@ -1,0 +1,818 @@
+import os
+from collections import defaultdict
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import List, Optional, Union
+
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from app.db import db_cursor, init_db, seed_demo_data
+
+WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
+WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+app = FastAPI(
+    title="销售个人工作台 API (iPhone / Mac / WorkBuddy)",
+    description=(
+        "面向销售人员的个人工作台后端接口，支持每日紧急待办、重点客户售后跟进、A/B类客户管理与成交归档、"
+        "明日反馈随手记，以及供 WorkBuddy / 开源飞书 MCP 定时推送的「硬件采购V3审批」与「飞书待回款任务」Webhook。"
+    ),
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("startup")
+def on_startup():
+    init_db()
+    seed_demo_data()
+
+
+def now_iso() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def today_str() -> str:
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def tomorrow_str() -> str:
+    return (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def verify_auth(
+    x_api_key: Optional[str] = Header(default=None),
+    x_pin: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
+):
+    if x_api_key and x_api_key == WORKBENCH_API_KEY:
+        return True
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[7:].strip()
+        if token == WORKBENCH_API_KEY or token == WORKBENCH_PIN:
+            return True
+    if x_pin and x_pin == WORKBENCH_PIN:
+        return True
+    raise HTTPException(status_code=401, detail="未授权：请提供正确的 X-PIN 或 X-API-Key")
+
+
+async def notify_feishu_bot(title: str, lines: List[str]):
+    with db_cursor() as cur:
+        row = cur.execute("SELECT value FROM app_settings WHERE key = 'feishu_bot_webhook'").fetchone()
+    if not row or not row["value"].strip():
+        return
+    webhook_url = row["value"].strip()
+    text = f"【销售工作台】{title}\n" + "\n".join(lines)
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.post(webhook_url, json={"msg_type": "text", "content": {"text": text}})
+    except Exception:
+        pass
+
+
+# ==================== Schemas ====================
+
+
+class AuthCheck(BaseModel):
+    pin: str
+
+
+class TodoCreate(BaseModel):
+    title: str = Field(..., description="待办事项内容")
+    priority: str = Field("high", description="优先级: high / medium / low")
+    due_date: Optional[str] = Field(None, description="截止日期 YYYY-MM-DD")
+    note: str = Field("", description="备注")
+
+
+class TodoUpdate(BaseModel):
+    title: Optional[str] = None
+    priority: Optional[str] = None
+    is_done: Optional[bool] = None
+    due_date: Optional[str] = None
+    note: Optional[str] = None
+
+
+class AfterSaleCreate(BaseModel):
+    apartment_name: str = Field(..., description="公寓名称")
+    contact_name: str = Field(..., description="负责人姓名")
+    phone: str = Field(..., description="联系电话")
+    issue: str = Field(..., description="售后具体问题")
+    status: str = Field("pending", description="状态: pending / in_progress / resolved")
+
+
+class AfterSaleUpdate(BaseModel):
+    apartment_name: Optional[str] = None
+    contact_name: Optional[str] = None
+    phone: Optional[str] = None
+    issue: Optional[str] = None
+    status: Optional[str] = None
+
+
+class CustomerCreate(BaseModel):
+    category: str = Field("A", description="客户分类: A 或 B")
+    name: str = Field(..., description="客户姓名")
+    phone: str = Field(..., description="联系电话")
+    apartment_name: str = Field(..., description="公寓名称")
+    project_intro: str = Field("", description="项目介绍")
+
+
+class CustomerUpdate(BaseModel):
+    category: Optional[str] = None
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    apartment_name: Optional[str] = None
+    project_intro: Optional[str] = None
+    is_closed: Optional[bool] = None
+
+
+class ApprovalPushItem(BaseModel):
+    external_id: str = Field(..., description="飞书审批实例唯一ID（用于去重更新）")
+    title: str = Field(..., description="审批标题，如：硬件采购V3 - XX公寓")
+    approval_type: str = Field("硬件采购V3", description="审批类型")
+    applicant: str = Field("", description="发起人")
+    apartment_name: str = Field("", description="关联公寓名称")
+    amount: str = Field("", description="采购金额")
+    status: str = Field("pending", description="审批状态: pending / approved / rejected")
+    submitted_at: str = Field(..., description="发起时间，如 2026-12-08 10:00")
+    feishu_url: str = Field("", description="飞书审批跳转链接")
+    detail: str = Field("", description="当前审批节点或补充说明")
+
+
+class ApprovalPushPayload(BaseModel):
+    items: List[ApprovalPushItem] = Field(..., description="近7天仍在审批中的硬件采购V3审批列表")
+    replace_pending: bool = Field(
+        False,
+        description="为 true 时，将本次未包含的旧 pending 审批自动标记为 approved（适合每日10点全量同步）",
+    )
+
+
+class ApprovalUpdate(BaseModel):
+    status: Optional[str] = None
+    is_followed: Optional[bool] = None
+    detail: Optional[str] = None
+
+
+class PaymentTaskPushItem(BaseModel):
+    external_id: str = Field(..., description="飞书任务唯一ID（用于去重更新）")
+    customer_name: str = Field(..., description="客户名称（前端按此维度聚合展示）")
+    task_title: str = Field(..., description="待回款任务标题")
+    amount: str = Field("", description="待回款金额")
+    due_date: str = Field("", description="计划回款/截止日期")
+    assignee: str = Field("", description="负责人")
+    status: str = Field("pending", description="状态: pending / paid")
+    feishu_url: str = Field("", description="飞书任务链接")
+    note: str = Field("", description="备注说明")
+
+
+class PaymentTaskPushPayload(BaseModel):
+    items: List[PaymentTaskPushItem] = Field(..., description="飞书待回款任务列表")
+    replace_pending: bool = Field(
+        False,
+        description="为 true 时，将本次未包含的旧 pending 任务自动标记为 paid",
+    )
+
+
+class PaymentTaskUpdate(BaseModel):
+    status: Optional[str] = None
+    note: Optional[str] = None
+
+
+class TomorrowNoteCreate(BaseModel):
+    content: str = Field(..., description="明日反馈问题随手记内容")
+    target_date: Optional[str] = Field(None, description="提醒日期 YYYY-MM-DD，默认明天")
+
+
+class TomorrowNoteUpdate(BaseModel):
+    content: Optional[str] = None
+    target_date: Optional[str] = None
+    is_done: Optional[bool] = None
+
+
+class SettingsUpdate(BaseModel):
+    feishu_bot_webhook: Optional[str] = Field(None, description="可选：飞书群机器人 Webhook 地址")
+
+
+# ==================== Auth & Health ====================
+
+
+@app.get("/api/health", tags=["系统"])
+def health():
+    return {"status": "ok", "time": now_iso()}
+
+
+@app.post("/api/auth/verify", tags=["系统"])
+def verify_pin(body: AuthCheck):
+    if body.pin == WORKBENCH_PIN:
+        return {"ok": True}
+    raise HTTPException(status_code=401, detail="PIN 码错误")
+
+
+# ==================== Dashboard ====================
+
+
+@app.get("/api/dashboard", tags=["总览"], dependencies=[Depends(verify_auth)])
+def get_dashboard():
+    today = today_str()
+    with db_cursor() as cur:
+        todos = [dict(r) for r in cur.execute("SELECT * FROM urgent_todos ORDER BY is_done ASC, CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC").fetchall()]
+        after_sales = [dict(r) for r in cur.execute("SELECT * FROM after_sales ORDER BY CASE status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END, id DESC").fetchall()]
+        customers_a = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE category='A' AND is_closed=0 ORDER BY id DESC").fetchall()]
+        customers_b = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE category='B' AND is_closed=0 ORDER BY id DESC").fetchall()]
+        customers_closed = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE is_closed=1 ORDER BY closed_at DESC, id DESC").fetchall()]
+        approvals = [dict(r) for r in cur.execute("SELECT * FROM approvals ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, submitted_at DESC, id DESC").fetchall()]
+        payment_tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC, id DESC").fetchall()]
+        tomorrow_notes = [dict(r) for r in cur.execute("SELECT * FROM tomorrow_notes ORDER BY is_done ASC, target_date ASC, id DESC").fetchall()]
+        settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM app_settings").fetchall()}
+
+    # Group payment tasks by customer_name
+    grouped_map = defaultdict(list)
+    for t in payment_tasks:
+        grouped_map[t["customer_name"]].append(t)
+    payment_groups = [
+        {
+            "customer_name": cname,
+            "pending_count": sum(1 for x in tasks if x["status"] == "pending"),
+            "total_count": len(tasks),
+            "tasks": tasks,
+        }
+        for cname, tasks in grouped_map.items()
+    ]
+    payment_groups.sort(key=lambda g: (-g["pending_count"], g["customer_name"]))
+
+    due_notes = [n for n in tomorrow_notes if not n["is_done"] and not n["is_promoted"] and n["target_date"] <= today]
+
+    return {
+        "today": today,
+        "summary": {
+            "urgent_pending": sum(1 for x in todos if not x["is_done"]),
+            "after_sales_open": sum(1 for x in after_sales if x["status"] != "resolved"),
+            "customers_a": len(customers_a),
+            "customers_b": len(customers_b),
+            "customers_closed": len(customers_closed),
+            "approvals_pending": sum(1 for x in approvals if x["status"] == "pending"),
+            "payments_pending": sum(1 for x in payment_tasks if x["status"] == "pending"),
+            "due_notes_count": len(due_notes),
+        },
+        "todos": todos,
+        "after_sales": after_sales,
+        "customers_a": customers_a,
+        "customers_b": customers_b,
+        "customers_closed": customers_closed,
+        "approvals": approvals,
+        "payment_tasks": payment_tasks,
+        "payment_groups": payment_groups,
+        "tomorrow_notes": tomorrow_notes,
+        "due_notes": due_notes,
+        "sync_info": {
+            "last_approval_sync": settings.get("last_approval_sync", ""),
+            "last_payment_sync": settings.get("last_payment_sync", ""),
+            "feishu_bot_webhook": settings.get("feishu_bot_webhook", ""),
+        },
+    }
+
+
+# ==================== 1. 每日紧急待办 ====================
+
+
+@app.get("/api/todos", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+def list_todos():
+    with db_cursor() as cur:
+        return [dict(r) for r in cur.execute("SELECT * FROM urgent_todos ORDER BY is_done ASC, id DESC").fetchall()]
+
+
+@app.post("/api/todos", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+def create_todo(body: TodoCreate):
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute(
+            "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?, ?)",
+            (body.title.strip(), body.priority, body.due_date or today_str(), body.note.strip(), ts, ts),
+        )
+        row = cur.execute("SELECT * FROM urgent_todos WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.patch("/api/todos/{todo_id}", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+def update_todo(todo_id: int, body: TodoUpdate):
+    fields = {}
+    if body.title is not None:
+        fields["title"] = body.title.strip()
+    if body.priority is not None:
+        fields["priority"] = body.priority
+    if body.is_done is not None:
+        fields["is_done"] = 1 if body.is_done else 0
+    if body.due_date is not None:
+        fields["due_date"] = body.due_date
+    if body.note is not None:
+        fields["note"] = body.note.strip()
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    fields["updated_at"] = now_iso()
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE urgent_todos SET {sets} WHERE id = ?", (*fields.values(), todo_id))
+        row = cur.execute("SELECT * FROM urgent_todos WHERE id = ?", (todo_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="待办不存在")
+    return dict(row)
+
+
+@app.delete("/api/todos/{todo_id}", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+def delete_todo(todo_id: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM urgent_todos WHERE id = ?", (todo_id,))
+    return {"ok": True}
+
+
+# ==================== 2. 重点客户售后跟进 ====================
+
+
+@app.get("/api/after-sales", tags=["2.重点客户售后跟进"], dependencies=[Depends(verify_auth)])
+def list_after_sales():
+    with db_cursor() as cur:
+        return [dict(r) for r in cur.execute("SELECT * FROM after_sales ORDER BY id DESC").fetchall()]
+
+
+@app.post("/api/after-sales", tags=["2.重点客户售后跟进"], dependencies=[Depends(verify_auth)])
+def create_after_sale(body: AfterSaleCreate):
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute(
+            "INSERT INTO after_sales (apartment_name, contact_name, phone, issue, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (body.apartment_name.strip(), body.contact_name.strip(), body.phone.strip(), body.issue.strip(), body.status, ts, ts),
+        )
+        row = cur.execute("SELECT * FROM after_sales WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.patch("/api/after-sales/{item_id}", tags=["2.重点客户售后跟进"], dependencies=[Depends(verify_auth)])
+def update_after_sale(item_id: int, body: AfterSaleUpdate):
+    fields = {}
+    for k in ("apartment_name", "contact_name", "phone", "issue", "status"):
+        val = getattr(body, k)
+        if val is not None:
+            fields[k] = val.strip() if isinstance(val, str) else val
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    fields["updated_at"] = now_iso()
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE after_sales SET {sets} WHERE id = ?", (*fields.values(), item_id))
+        row = cur.execute("SELECT * FROM after_sales WHERE id = ?", (item_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="售后记录不存在")
+    return dict(row)
+
+
+@app.delete("/api/after-sales/{item_id}", tags=["2.重点客户售后跟进"], dependencies=[Depends(verify_auth)])
+def delete_after_sale(item_id: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM after_sales WHERE id = ?", (item_id,))
+    return {"ok": True}
+
+
+# ==================== 3 & 4. A类/B类客户管理 ====================
+
+
+@app.get("/api/customers", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def list_customers(category: Optional[str] = Query(None, description="A / B"), include_closed: bool = False):
+    query = "SELECT * FROM customers WHERE 1=1"
+    params = []
+    if category in ("A", "B"):
+        query += " AND category = ?"
+        params.append(category)
+    if not include_closed:
+        query += " AND is_closed = 0"
+    query += " ORDER BY id DESC"
+    with db_cursor() as cur:
+        return [dict(r) for r in cur.execute(query, params).fetchall()]
+
+
+@app.post("/api/customers", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def create_customer(body: CustomerCreate):
+    cat = body.category.upper()
+    if cat not in ("A", "B"):
+        raise HTTPException(status_code=400, detail="category 必须为 A 或 B")
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute(
+            "INSERT INTO customers (category, name, phone, apartment_name, project_intro, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+            (cat, body.name.strip(), body.phone.strip(), body.apartment_name.strip(), body.project_intro.strip(), ts, ts),
+        )
+        row = cur.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.patch("/api/customers/{cid}", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def update_customer(cid: int, body: CustomerUpdate):
+    fields = {}
+    for k in ("category", "name", "phone", "apartment_name", "project_intro"):
+        val = getattr(body, k)
+        if val is not None:
+            fields[k] = val.strip().upper() if k == "category" else val.strip()
+    if body.is_closed is not None:
+        fields["is_closed"] = 1 if body.is_closed else 0
+        fields["closed_at"] = now_iso() if body.is_closed else None
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    fields["updated_at"] = now_iso()
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE customers SET {sets} WHERE id = ?", (*fields.values(), cid))
+        row = cur.execute("SELECT * FROM customers WHERE id = ?", (cid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="客户不存在")
+    return dict(row)
+
+
+@app.post("/api/customers/{cid}/close", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def close_customer(cid: int):
+    """A类客户勾选成交 -> 移出A类列表并归档"""
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute("UPDATE customers SET is_closed = 1, closed_at = ?, updated_at = ? WHERE id = ?", (ts, ts, cid))
+        row = cur.execute("SELECT * FROM customers WHERE id = ?", (cid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="客户不存在")
+    return dict(row)
+
+
+@app.post("/api/customers/{cid}/reopen", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def reopen_customer(cid: int):
+    """将已成交归档客户恢复到 A 类列表"""
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute("UPDATE customers SET is_closed = 0, closed_at = NULL, updated_at = ? WHERE id = ?", (ts, cid))
+        row = cur.execute("SELECT * FROM customers WHERE id = ?", (cid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="客户不存在")
+    return dict(row)
+
+
+@app.post("/api/customers/{cid}/upgrade", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def upgrade_customer_to_a(cid: int):
+    """B类客户一键升级为A类近期可成交客户"""
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute("UPDATE customers SET category = 'A', updated_at = ? WHERE id = ?", (ts, cid))
+        row = cur.execute("SELECT * FROM customers WHERE id = ?", (cid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="客户不存在")
+    return dict(row)
+
+
+@app.delete("/api/customers/{cid}", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
+def delete_customer(cid: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM customers WHERE id = ?", (cid,))
+    return {"ok": True}
+
+
+# ==================== 5. 硬件采购待处理审批推送 (WorkBuddy / 飞书) ====================
+
+
+@app.get("/api/approvals", tags=["5.硬件采购V3审批推送"], dependencies=[Depends(verify_auth)])
+def list_approvals(status: Optional[str] = None):
+    with db_cursor() as cur:
+        if status:
+            rows = cur.execute("SELECT * FROM approvals WHERE status = ? ORDER BY submitted_at DESC, id DESC", (status,)).fetchall()
+        else:
+            rows = cur.execute("SELECT * FROM approvals ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, submitted_at DESC, id DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.post("/api/webhooks/feishu/approvals", tags=["5.硬件采购V3审批推送"], dependencies=[Depends(verify_auth)])
+async def push_feishu_approvals(payload: Union[ApprovalPushPayload, ApprovalPushItem]):
+    """
+    供 WorkBuddy（或开源飞书 MCP）每日 10:00 定时调用：
+    推送近 7 天已发起仍在审批中的「硬件采购V3」申请（支持批量或单条）。
+    """
+    if isinstance(payload, ApprovalPushItem):
+        items = [payload]
+        replace_pending = False
+    else:
+        items = payload.items
+        replace_pending = payload.replace_pending
+
+    ts = now_iso()
+    upserted = 0
+    incoming_ids = []
+
+    with db_cursor() as cur:
+        for item in items:
+            incoming_ids.append(item.external_id)
+            cur.execute(
+                """
+                INSERT INTO approvals
+                    (external_id, title, approval_type, applicant, apartment_name, amount, status, submitted_at, feishu_url, detail, synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(external_id) DO UPDATE SET
+                    title=excluded.title,
+                    approval_type=excluded.approval_type,
+                    applicant=excluded.applicant,
+                    apartment_name=excluded.apartment_name,
+                    amount=excluded.amount,
+                    status=excluded.status,
+                    submitted_at=excluded.submitted_at,
+                    feishu_url=excluded.feishu_url,
+                    detail=excluded.detail,
+                    synced_at=excluded.synced_at
+                """,
+                (
+                    item.external_id,
+                    item.title,
+                    item.approval_type,
+                    item.applicant,
+                    item.apartment_name,
+                    item.amount,
+                    item.status,
+                    item.submitted_at,
+                    item.feishu_url,
+                    item.detail,
+                    ts,
+                ),
+            )
+            upserted += 1
+
+        if replace_pending and incoming_ids:
+            placeholders = ",".join("?" for _ in incoming_ids)
+            cur.execute(
+                f"UPDATE approvals SET status = 'approved', synced_at = ? WHERE status = 'pending' AND external_id NOT IN ({placeholders})",
+                (ts, *incoming_ids),
+            )
+
+        cur.execute(
+            "INSERT INTO app_settings (key, value) VALUES ('last_approval_sync', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (ts,),
+        )
+
+    if items:
+        lines = [f"- {i.title} ({i.amount or '无金额'}) | {i.detail or '审批中'}" for i in items[:5]]
+        await notify_feishu_bot(f"收到 {len(items)} 条硬件采购V3待处理审批", lines)
+
+    return {"ok": True, "synced_count": upserted, "synced_at": ts}
+
+
+@app.patch("/api/approvals/{aid}", tags=["5.硬件采购V3审批推送"], dependencies=[Depends(verify_auth)])
+def update_approval(aid: int, body: ApprovalUpdate):
+    fields = {}
+    if body.status is not None:
+        fields["status"] = body.status
+    if body.is_followed is not None:
+        fields["is_followed"] = 1 if body.is_followed else 0
+    if body.detail is not None:
+        fields["detail"] = body.detail
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE approvals SET {sets} WHERE id = ?", (*fields.values(), aid))
+        row = cur.execute("SELECT * FROM approvals WHERE id = ?", (aid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="审批记录不存在")
+    return dict(row)
+
+
+@app.delete("/api/approvals/{aid}", tags=["5.硬件采购V3审批推送"], dependencies=[Depends(verify_auth)])
+def delete_approval(aid: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM approvals WHERE id = ?", (aid,))
+    return {"ok": True}
+
+
+# ==================== 6. 待回款客户任务推送 (WorkBuddy / 飞书) ====================
+
+
+@app.get("/api/payment-tasks", tags=["6.待回款客户任务推送"], dependencies=[Depends(verify_auth)])
+def list_payment_tasks():
+    with db_cursor() as cur:
+        tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC, id DESC").fetchall()]
+    grouped = defaultdict(list)
+    for t in tasks:
+        grouped[t["customer_name"]].append(t)
+    groups = [
+        {
+            "customer_name": k,
+            "pending_count": sum(1 for x in v if x["status"] == "pending"),
+            "tasks": v,
+        }
+        for k, v in grouped.items()
+    ]
+    return {"tasks": tasks, "groups": groups}
+
+
+@app.post("/api/webhooks/feishu/payment-tasks", tags=["6.待回款客户任务推送"], dependencies=[Depends(verify_auth)])
+async def push_feishu_payment_tasks(payload: Union[PaymentTaskPushPayload, PaymentTaskPushItem]):
+    """
+    供 WorkBuddy（或开源飞书 MCP）每日调用：
+    推送飞书任务中公司分配的待回款任务，工作台自动按「客户名称」维度聚合展示。
+    """
+    if isinstance(payload, PaymentTaskPushItem):
+        items = [payload]
+        replace_pending = False
+    else:
+        items = payload.items
+        replace_pending = payload.replace_pending
+
+    ts = now_iso()
+    upserted = 0
+    incoming_ids = []
+
+    with db_cursor() as cur:
+        for item in items:
+            incoming_ids.append(item.external_id)
+            cur.execute(
+                """
+                INSERT INTO payment_tasks
+                    (external_id, customer_name, task_title, amount, due_date, assignee, status, feishu_url, note, synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(external_id) DO UPDATE SET
+                    customer_name=excluded.customer_name,
+                    task_title=excluded.task_title,
+                    amount=excluded.amount,
+                    due_date=excluded.due_date,
+                    assignee=excluded.assignee,
+                    status=excluded.status,
+                    feishu_url=excluded.feishu_url,
+                    note=excluded.note,
+                    synced_at=excluded.synced_at
+                """,
+                (
+                    item.external_id,
+                    item.customer_name.strip(),
+                    item.task_title.strip(),
+                    item.amount,
+                    item.due_date,
+                    item.assignee,
+                    item.status,
+                    item.feishu_url,
+                    item.note,
+                    ts,
+                ),
+            )
+            upserted += 1
+
+        if replace_pending and incoming_ids:
+            placeholders = ",".join("?" for _ in incoming_ids)
+            cur.execute(
+                f"UPDATE payment_tasks SET status = 'paid', synced_at = ? WHERE status = 'pending' AND external_id NOT IN ({placeholders})",
+                (ts, *incoming_ids),
+            )
+
+        cur.execute(
+            "INSERT INTO app_settings (key, value) VALUES ('last_payment_sync', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (ts,),
+        )
+
+    if items:
+        lines = [f"- 【{i.customer_name}】{i.task_title} ({i.amount or '待确认'})" for i in items[:5]]
+        await notify_feishu_bot(f"更新 {len(items)} 条待回款客户任务", lines)
+
+    return {"ok": True, "synced_count": upserted, "synced_at": ts}
+
+
+@app.patch("/api/payment-tasks/{tid}", tags=["6.待回款客户任务推送"], dependencies=[Depends(verify_auth)])
+def update_payment_task(tid: int, body: PaymentTaskUpdate):
+    fields = {}
+    if body.status is not None:
+        fields["status"] = body.status
+    if body.note is not None:
+        fields["note"] = body.note
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE payment_tasks SET {sets} WHERE id = ?", (*fields.values(), tid))
+        row = cur.execute("SELECT * FROM payment_tasks WHERE id = ?", (tid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="回款任务不存在")
+    return dict(row)
+
+
+@app.delete("/api/payment-tasks/{tid}", tags=["6.待回款客户任务推送"], dependencies=[Depends(verify_auth)])
+def delete_payment_task(tid: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM payment_tasks WHERE id = ?", (tid,))
+    return {"ok": True}
+
+
+# ==================== 7. 明日反馈问题随手记 ====================
+
+
+@app.get("/api/tomorrow-notes", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+def list_tomorrow_notes():
+    with db_cursor() as cur:
+        return [dict(r) for r in cur.execute("SELECT * FROM tomorrow_notes ORDER BY is_done ASC, target_date ASC, id DESC").fetchall()]
+
+
+@app.post("/api/tomorrow-notes", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+def create_tomorrow_note(body: TomorrowNoteCreate):
+    ts = now_iso()
+    target = body.target_date or tomorrow_str()
+    with db_cursor() as cur:
+        cur.execute(
+            "INSERT INTO tomorrow_notes (content, target_date, is_promoted, is_done, created_at) VALUES (?, ?, 0, 0, ?)",
+            (body.content.strip(), target, ts),
+        )
+        row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.patch("/api/tomorrow-notes/{nid}", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
+    fields = {}
+    if body.content is not None:
+        fields["content"] = body.content.strip()
+    if body.target_date is not None:
+        fields["target_date"] = body.target_date
+    if body.is_done is not None:
+        fields["is_done"] = 1 if body.is_done else 0
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE tomorrow_notes SET {sets} WHERE id = ?", (*fields.values(), nid))
+        row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="随手记不存在")
+    return dict(row)
+
+
+@app.post("/api/tomorrow-notes/{nid}/promote", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+def promote_note_to_todo(nid: int):
+    """将明日反馈随手记一键转入「每日紧急待办」"""
+    ts = now_iso()
+    with db_cursor() as cur:
+        note = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
+        if not note:
+            raise HTTPException(status_code=404, detail="随手记不存在")
+        cur.execute(
+            "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, 'high', 0, ?, ?, ?, ?)",
+            (note["content"], today_str(), f"来自随手记（原定 {note['target_date']}）", ts, ts),
+        )
+        todo_id = cur.lastrowid
+        cur.execute("UPDATE tomorrow_notes SET is_promoted = 1, is_done = 1 WHERE id = ?", (nid,))
+        todo = cur.execute("SELECT * FROM urgent_todos WHERE id = ?", (todo_id,)).fetchone()
+    return {"ok": True, "todo": dict(todo)}
+
+
+@app.delete("/api/tomorrow-notes/{nid}", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+def delete_tomorrow_note(nid: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM tomorrow_notes WHERE id = ?", (nid,))
+    return {"ok": True}
+
+
+# ==================== Settings ====================
+
+
+@app.get("/api/settings", tags=["系统"], dependencies=[Depends(verify_auth)])
+def get_settings():
+    with db_cursor() as cur:
+        settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM app_settings").fetchall()}
+    return {
+        "feishu_bot_webhook": settings.get("feishu_bot_webhook", ""),
+        "last_approval_sync": settings.get("last_approval_sync", ""),
+        "last_payment_sync": settings.get("last_payment_sync", ""),
+        "api_key_hint": WORKBENCH_API_KEY[:6] + "******",
+    }
+
+
+@app.post("/api/settings", tags=["系统"], dependencies=[Depends(verify_auth)])
+def update_settings(body: SettingsUpdate):
+    if body.feishu_bot_webhook is not None:
+        with db_cursor() as cur:
+            cur.execute(
+                "INSERT INTO app_settings (key, value) VALUES ('feishu_bot_webhook', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (body.feishu_bot_webhook.strip(),),
+            )
+    return {"ok": True}
+
+
+# ==================== Static PWA ====================
+
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/manifest.json", include_in_schema=False)
+def manifest():
+    return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(STATIC_DIR / "index.html")
