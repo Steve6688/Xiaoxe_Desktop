@@ -530,7 +530,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-0011";
+    const CLIENT_VERSION = "20261209-0051";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -733,6 +733,25 @@
 
     function copyText(text, label = "已复制") {
       navigator.clipboard.writeText(text).then(() => showToast(`${label}：${text}`)).catch(() => showToast("复制失败"));
+    }
+
+    function openFeishuApproval(rawUrl) {
+      if (!rawUrl) return;
+      const m = rawUrl.match(/(?:instanceCode|instanceId|instance_code)=([A-Za-z0-9-]+)/i);
+      if (m && m[1]) {
+        const code = m[1];
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        const appId = "cli_9cb844403dbb9108";
+        if (isMobile) {
+          const path = encodeURIComponent(`pages/detail/index?instanceId=${code}`);
+          window.location.href = `https://applink.feishu.cn/client/mini_program/open?appId=${appId}&path=${path}`;
+        } else {
+          const path = encodeURIComponent(`pc/pages/in-process/index?instanceId=${code}`);
+          window.open(`https://applink.feishu.cn/client/mini_program/open?appId=${appId}&mode=window&path=${path}`, "_blank");
+        }
+        return;
+      }
+      window.open(rawUrl, "_blank");
     }
 
     function esc(str) {
@@ -985,7 +1004,7 @@
                           <button class="btn ${a.is_followed ? "btn-success" : "btn-ghost"} btn-sm" onclick="toggleApprovalFollow(${a.id}, ${!a.is_followed})">
                             ${a.is_followed ? "✅ 已催办跟进" : "🔔 标记已催办"}
                           </button>
-                          ${a.feishu_url ? `<a class="btn btn-ghost btn-sm" href="${esc(a.feishu_url)}" target="_blank">打开飞书审批 ↗</a>` : ""}
+                          ${a.feishu_url ? `<button class="btn btn-ghost btn-sm" onclick="openFeishuApproval('${esc(a.feishu_url)}')">打开飞书审批 ↗</button>` : ""}
                         </div>
                       </div>
                     `).join("")}
