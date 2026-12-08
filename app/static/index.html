@@ -271,43 +271,53 @@
       display: flex; align-items: center; gap: 6px;
     }
 
-    /* Mobile Bottom Tab Bar with Liquid Glass Sliding Pill */
+    /* Mobile Bottom Tab Bar with Refined Liquid Glass Sliding Pill */
     .mobile-nav {
       display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 500;
-      background: rgba(255, 255, 255, 0.82);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border-top: 1px solid var(--border);
-      padding: 6px 8px calc(6px + var(--safe-bottom));
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(28px) saturate(200%);
+      -webkit-backdrop-filter: blur(28px) saturate(200%);
+      border-top: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.06);
+      padding: 10px 10px calc(12px + var(--safe-bottom));
       grid-template-columns: repeat(5, 1fr);
       touch-action: pan-x;
     }
     [data-theme="dark"] .mobile-nav {
-      background: rgba(17, 24, 39, 0.82);
+      background: rgba(15, 23, 42, 0.78);
+      border-top-color: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.42);
     }
     .mobile-nav-pill {
-      position: absolute; top: 5px; left: 8px;
-      height: calc(100% - 10px - var(--safe-bottom));
-      width: calc((100% - 16px) / 5);
-      border-radius: 16px;
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(139, 92, 246, 0.10));
-      backdrop-filter: blur(18px) saturate(200%);
-      -webkit-backdrop-filter: blur(18px) saturate(200%);
-      border: 1px solid rgba(255, 255, 255, 0.65);
-      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      position: absolute; top: 8px; left: 10px;
+      height: calc(100% - 16px - var(--safe-bottom));
+      width: calc((100% - 20px) / 5);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(99, 102, 241, 0.14) 100%);
+      backdrop-filter: blur(20px) saturate(220%);
+      -webkit-backdrop-filter: blur(20px) saturate(220%);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow:
+        0 6px 18px rgba(99, 102, 241, 0.18),
+        0 1px 3px rgba(15, 23, 42, 0.06),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 2px rgba(99, 102, 241, 0.12);
       transition: transform 0.34s cubic-bezier(0.32, 1.22, 0.6, 1);
       pointer-events: none; z-index: 0;
     }
     [data-theme="dark"] .mobile-nav-pill {
-      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(139, 92, 246, 0.18));
-      border-color: rgba(255, 255, 255, 0.18);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(99, 102, 241, 0.24) 100%);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow:
+        0 6px 20px rgba(0, 0, 0, 0.45),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.28),
+        inset 0 -1px 2px rgba(99, 102, 241, 0.25);
     }
     .mobile-tab {
       position: relative; z-index: 1;
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      font-size: 11px; color: var(--text-2); padding: 4px 2px; cursor: pointer;
-      border-radius: 14px; user-select: none;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 12px; color: var(--text-2); padding: 6px 2px; cursor: pointer;
+      border-radius: 16px; user-select: none;
       transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s;
     }
     .mobile-tab:active { transform: scale(0.92); }
@@ -316,10 +326,10 @@
       animation: tabPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
     .mobile-tab-icon {
-      width: 26px; height: 26px; border-radius: 8px;
+      width: 32px; height: 32px; border-radius: 10px;
       display: inline-flex; align-items: center; justify-content: center;
     }
-    .mobile-tab-icon svg { width: 16px; height: 16px; }
+    .mobile-tab-icon svg { width: 20px; height: 20px; }
 
     /* Toast */
     #toast {
@@ -343,7 +353,7 @@
       .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       .dash-grid { grid-template-columns: 1fr; }
       .mobile-nav { display: grid; }
-      .fab { bottom: calc(74px + var(--safe-bottom)); right: 16px; }
+      .fab { bottom: calc(96px + var(--safe-bottom)); right: 16px; }
     }
   </style>
 </head>
@@ -515,7 +525,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261208-2355";
+    const CLIENT_VERSION = "20261208-2358";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
