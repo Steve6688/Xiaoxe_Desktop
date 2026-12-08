@@ -447,6 +447,7 @@
   <script>
     let PIN = localStorage.getItem("wb_pin") || "";
     let DATA = null;
+    let LAST_REFRESH_AT = "";
     let CURRENT_VIEW = "dashboard";
     let CUSTOMER_SUBTAB = "A"; // A, B, closed
     let FEISHU_SUBTAB = "approvals"; // for mobile combined tab
@@ -522,9 +523,20 @@
       }
     }
 
+    function formatDateTimeHM(val) {
+      if (!val) return "暂无";
+      const d = new Date(val);
+      if (isNaN(d.getTime())) {
+        return String(val).replace("T", " ").slice(0, 16);
+      }
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
     async function loadDashboard(withToast = false) {
       try {
         DATA = await api("/api/dashboard");
+        LAST_REFRESH_AT = formatDateTimeHM(new Date());
         updateBadges();
         renderCurrentView();
         if (withToast) showToast("已同步最新数据");
@@ -571,12 +583,12 @@
     function renderCurrentView() {
       if (!DATA) return;
       const titleMap = {
-        dashboard: ["今日总览", `日期：${DATA.today} · iPhone / Mac 实时同步`],
-        todos: ["每日紧急待办", `待完成 ${DATA.summary.urgent_pending} 项`],
-        after_sales: ["重点客户售后跟进", `跟进中/待处理 ${DATA.summary.after_sales_open} 项`],
+        dashboard: ["今日总览", `上次刷新：${LAST_REFRESH_AT || DATA.today} · iPhone / Mac 实时同步`],
+        todos: ["每日紧急待办", `待完成 ${DATA.summary.urgent_pending} 项 · 刷新于 ${LAST_REFRESH_AT}`],
+        after_sales: ["重点客户售后跟进", `跟进中/待处理 ${DATA.summary.after_sales_open} 项 · 刷新于 ${LAST_REFRESH_AT}`],
         customers: ["A / B 类客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed}`],
-        approvals: ["飞书已发起待审批推送", `按飞书审批类别分类 · 最近推送：${DATA.sync_info.last_approval_sync || "暂无"}`],
-        payments: ["待回款客户任务（按客户聚合）", `最近推送：${DATA.sync_info.last_payment_sync || "暂无"}`],
+        approvals: ["飞书已发起待审批推送", `按飞书审批类别分类 · 最近推送：${formatDateTimeHM(DATA.sync_info.last_approval_sync)}`],
+        payments: ["待回款客户任务（按客户聚合）", `最近推送：${formatDateTimeHM(DATA.sync_info.last_payment_sync)}`],
         notes: ["明日反馈问题随手记", "到次日自动置顶提醒，可一键转入紧急待办"],
         settings: ["WorkBuddy 联调 & 接口配置", "将下方接口发给 WorkBuddy 或开源飞书 MCP 即可定时推送"],
       };
