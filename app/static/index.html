@@ -1078,18 +1078,10 @@
       showToast("飞书机器人配置已保存"); await loadDashboard();
     }
 
-    // Boot
+    // Boot (免密直接进入)
     (async function init() {
-      if (!PIN) {
-        showLogin();
-      } else {
-        try {
-          showApp();
-          await loadDashboard();
-        } catch {
-          showLogin();
-        }
-      }
+      showApp();
+      await loadDashboard();
     })();
   </script>
 </body>

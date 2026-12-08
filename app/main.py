@@ -59,15 +59,7 @@ def verify_auth(
     x_pin: Optional[str] = Header(default=None),
     authorization: Optional[str] = Header(default=None),
 ):
-    if x_api_key and x_api_key == WORKBENCH_API_KEY:
-        return True
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization[7:].strip()
-        if token == WORKBENCH_API_KEY or token == WORKBENCH_PIN:
-            return True
-    if x_pin and x_pin == WORKBENCH_PIN:
-        return True
-    raise HTTPException(status_code=401, detail="未授权：请提供正确的 X-PIN 或 X-API-Key")
+    return True
 
 
 async def notify_feishu_bot(title: str, lines: List[str]):
