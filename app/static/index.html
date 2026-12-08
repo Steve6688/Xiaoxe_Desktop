@@ -85,11 +85,27 @@
       border: 1px solid var(--border); background: var(--surface-2);
       text-align: center; font-size: 18px; letter-spacing: 6px; margin-bottom: 14px;
     }
+    @keyframes viewBounceIn {
+      0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+      65% { opacity: 1; transform: translateY(-3px) scale(1.012); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes tabPop {
+      0% { transform: scale(0.86); }
+      60% { transform: scale(1.16) translateY(-2px); }
+      100% { transform: scale(1.08) translateY(-1px); }
+    }
+    .view-bounce {
+      animation: viewBounceIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+      will-change: transform, opacity;
+    }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       padding: 8px 14px; border-radius: 10px; border: 1px solid transparent;
-      cursor: pointer; font-weight: 500; transition: all 0.15s;
+      cursor: pointer; font-weight: 500;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s;
     }
+    .btn:active { transform: scale(0.92); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { filter: brightness(1.08); }
     .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
@@ -164,10 +180,12 @@
     }
     .kpi-card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 14px 16px; box-shadow: var(--shadow); cursor: pointer; transition: transform 0.12s;
+      padding: 14px 16px; box-shadow: var(--shadow); cursor: pointer;
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s, box-shadow 0.2s;
     }
-    .kpi-card:hover { transform: translateY(-1px); border-color: var(--primary); }
-    .kpi-label { font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+    .kpi-card:hover { transform: translateY(-2px) scale(1.015); border-color: var(--primary); }
+    .kpi-card:active { transform: scale(0.94); }
+    .kpi-label { font-size: 12px; color: var(--text-2); margin-bottom: 6px; display: flex; align-items: center; gap: 7px; font-weight: 500; }
     .kpi-val { font-size: 24px; font-weight: 700; }
     .kpi-val.danger { color: var(--danger); }
     .kpi-val.warning { color: var(--warning); }
@@ -263,8 +281,15 @@
     .mobile-tab {
       display: flex; flex-direction: column; align-items: center; gap: 3px;
       font-size: 11px; color: var(--text-2); padding: 4px 2px; cursor: pointer;
+      border-radius: 12px;
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s;
     }
+    .mobile-tab:active { transform: scale(0.88); }
     .mobile-tab.active { color: var(--primary); font-weight: 600; }
+    .mobile-tab.active .mobile-tab-icon {
+      animation: tabPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.28);
+    }
     .mobile-tab-icon {
       width: 26px; height: 26px; border-radius: 8px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -402,8 +427,13 @@
           <div class="topbar-sub" id="page-sub">加载中...</div>
         </div>
         <div class="topbar-actions">
-          <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌗</button>
-          <button class="btn btn-ghost btn-sm" onclick="loadDashboard(true)">🔄 刷新</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleTheme()" aria-label="切换主题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="currentColor" fill-opacity=".18"/></svg>
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="loadDashboard(true)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            刷新
+          </button>
           <button class="btn btn-primary btn-sm" id="primary-add-btn" onclick="openContextualAdd()">＋ 新增</button>
         </div>
       </div>
@@ -459,7 +489,15 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261208-2335";
+    const CLIENT_VERSION = "20261208-2350";
+    const ICONS = {
+      todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
+      after_sales: `<span class="nav-icon" style="background:rgba(249,115,22,0.14);color:#f97316;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg></span>`,
+      customers: `<span class="nav-icon" style="background:rgba(236,72,153,0.14);color:#ec4899;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10.5c0 5.5-7 10-7 10Z" fill="currentColor" fill-opacity=".18"/></svg></span>`,
+      approvals: `<span class="nav-icon" style="background:rgba(234,179,8,0.14);color:#eab308;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" fill="currentColor" fill-opacity=".15"/><rect x="9" y="3" width="6" height="4" rx="1.5"/><path d="M9 12h6M9 16h4"/></svg></span>`,
+      payments: `<span class="nav-icon" style="background:rgba(16,185,129,0.14);color:#10b981;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9.5 9.5L12 12l2.5-2.5M9 13h6M9 16h6M12 12v5"/></svg></span>`,
+      notes: `<span class="nav-icon" style="background:rgba(139,92,246,0.14);color:#8b5cf6;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg></span>`,
+    };
     let PIN = localStorage.getItem("wb_pin") || "";
     let DATA = null;
     let LAST_REFRESH_AT = "";
@@ -616,6 +654,9 @@
       document.getElementById("page-sub").textContent = sub;
 
       const root = document.getElementById("content");
+      root.classList.remove("view-bounce");
+      void root.offsetWidth;
+      root.classList.add("view-bounce");
       if (CURRENT_VIEW === "dashboard") root.innerHTML = renderDashboard();
       else if (CURRENT_VIEW === "todos") root.innerHTML = renderTodosPanel(false);
       else if (CURRENT_VIEW === "after_sales") root.innerHTML = renderAfterSalesPanel();
@@ -648,19 +689,19 @@
         ${dueHtml}
         <div class="kpi-grid">
           <div class="kpi-card" onclick="switchView('todos')">
-            <div class="kpi-label">🔥 今日紧急待办</div>
+            <div class="kpi-label">${ICONS.todos}<span>今日紧急待办</span></div>
             <div class="kpi-val danger">${s.urgent_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('approvals')">
-            <div class="kpi-label">📋 飞书待审批</div>
+            <div class="kpi-label">${ICONS.approvals}<span>飞书待审批</span></div>
             <div class="kpi-val warning">${s.approvals_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('payments')">
-            <div class="kpi-label">💰 待回款任务</div>
+            <div class="kpi-label">${ICONS.payments}<span>待回款任务</span></div>
             <div class="kpi-val primary">${s.payments_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('customers')">
-            <div class="kpi-label">🤝 A类可成交客户</div>
+            <div class="kpi-label">${ICONS.customers}<span>A类可成交客户</span></div>
             <div class="kpi-val success">${s.customers_a}</div>
           </div>
         </div>
@@ -682,7 +723,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">🔥 每日紧急待办 <span class="badge badge-danger">${DATA.summary.urgent_pending}</span></div>
+            <div class="panel-title">${ICONS.todos}<span>每日紧急待办</span> <span class="badge badge-danger">${DATA.summary.urgent_pending}</span></div>
             <button class="btn btn-primary btn-sm" onclick="openTodoModal()">＋ 新增待办</button>
           </div>
           ${items.length === 0 ? `<div class="empty">今日紧急待办已全部清空 🎉</div>` : `
@@ -720,7 +761,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">🛠️ 重点客户售后跟进 <span class="badge badge-warning">${DATA.summary.after_sales_open}</span></div>
+            <div class="panel-title">${ICONS.after_sales}<span>重点客户售后跟进</span> <span class="badge badge-warning">${DATA.summary.after_sales_open}</span></div>
             <button class="btn btn-primary btn-sm" onclick="openAfterSaleModal()">＋ 新增售后</button>
           </div>
           ${items.length === 0 ? `<div class="empty">暂无待处理售后问题</div>` : `
@@ -807,7 +848,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">📋 飞书已发起待审批（近7天 · 按类别分类） <span class="badge badge-warning">${DATA.summary.approvals_pending}</span></div>
+            <div class="panel-title">${ICONS.approvals}<span>飞书已发起待审批（近7天 · 按类别）</span> <span class="badge badge-warning">${DATA.summary.approvals_pending}</span></div>
             <button class="btn btn-ghost btn-sm" onclick="switchView('settings')">WorkBuddy 接口</button>
           </div>
           ${groups.length === 0 ? `<div class="empty">暂无审批中的飞书申请（每日 10:00 自动同步）</div>` : `
@@ -853,7 +894,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">💰 待回款客户任务（按客户聚合） <span class="badge badge-primary">${DATA.summary.payments_pending}</span></div>
+            <div class="panel-title">${ICONS.payments}<span>待回款客户任务（按客户聚合）</span> <span class="badge badge-primary">${DATA.summary.payments_pending}</span></div>
             <button class="btn btn-ghost btn-sm" onclick="switchView('settings')">WorkBuddy 接口</button>
           </div>
           ${groups.length === 0 ? `<div class="empty">暂无待回款客户任务</div>` : `
@@ -893,7 +934,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">📝 明日反馈问题随手记</div>
+            <div class="panel-title">${ICONS.notes}<span>明日反馈问题随手记</span></div>
             <button class="btn btn-primary btn-sm" onclick="openNoteModal()">＋ 记一条</button>
           </div>
           ${DATA.tomorrow_notes.length === 0 ? `<div class="empty">暂无随手记，点击右下角「＋ 明日速记」随时记录</div>` : `
