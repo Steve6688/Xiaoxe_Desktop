@@ -4,112 +4,180 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+IS_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 DB_PATH = Path(os.environ.get("WORKBENCH_DB_PATH", Path(__file__).resolve().parent.parent / "data" / "workbench.db"))
 
+if IS_PG:
+    import psycopg
+    from psycopg.rows import dict_row
 
-def get_connection() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    return conn
+
+class CompatCursor:
+    """Thin wrapper so `?` placeholders and `lastrowid` work on both SQLite and PostgreSQL."""
+
+    def __init__(self, cur, is_pg: bool):
+        self._cur = cur
+        self._is_pg = is_pg
+        self.lastrowid = None
+
+    def _adapt_sql(self, sql: str) -> str:
+        if not self._is_pg:
+            return sql
+        return sql.replace("?", "%s")
+
+    def execute(self, sql: str, params=()):
+        adapted = self._adapt_sql(sql)
+        if self._is_pg:
+            stripped = adapted.strip().upper()
+            if stripped.startswith("INSERT INTO") and "RETURNING" not in stripped and "APP_SETTINGS" not in stripped:
+                self._cur.execute(adapted + " RETURNING id", params)
+                row = self._cur.fetchone()
+                self.lastrowid = row["id"] if row else None
+                return self
+            self._cur.execute(adapted, params)
+            return self
+        else:
+            self._cur.execute(adapted, params)
+            self.lastrowid = self._cur.lastrowid
+            return self
+
+    def executemany(self, sql: str, seq_of_params):
+        adapted = self._adapt_sql(sql)
+        self._cur.executemany(adapted, seq_of_params)
+        return self
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        if row is None:
+            return None
+        return dict(row)
+
+    def fetchall(self):
+        return [dict(r) for r in self._cur.fetchall()]
 
 
 @contextmanager
 def db_cursor():
-    conn = get_connection()
-    try:
-        cur = conn.cursor()
-        yield cur
-        conn.commit()
-    finally:
-        conn.close()
+    if IS_PG:
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        try:
+            with conn.cursor() as cur:
+                yield CompatCursor(cur, True)
+            conn.commit()
+        finally:
+            conn.close()
+    else:
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        try:
+            cur = conn.cursor()
+            yield CompatCursor(cur, False)
+            conn.commit()
+        finally:
+            conn.close()
 
 
 def init_db():
-    with db_cursor() as cur:
-        cur.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS urgent_todos (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                priority TEXT NOT NULL DEFAULT 'high', -- high, medium, low
-                is_done INTEGER NOT NULL DEFAULT 0,
-                due_date TEXT,
-                note TEXT DEFAULT '',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS after_sales (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                apartment_name TEXT NOT NULL,
-                contact_name TEXT NOT NULL,
-                phone TEXT NOT NULL,
-                issue TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'pending', -- pending, in_progress, resolved
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS customers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                category TEXT NOT NULL DEFAULT 'A', -- A or B
-                name TEXT NOT NULL,
-                phone TEXT NOT NULL,
-                apartment_name TEXT NOT NULL,
-                project_intro TEXT NOT NULL DEFAULT '',
-                is_closed INTEGER NOT NULL DEFAULT 0,
-                closed_at TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS approvals (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                external_id TEXT UNIQUE,
-                title TEXT NOT NULL,
-                approval_type TEXT NOT NULL DEFAULT '硬件采购V3',
-                applicant TEXT NOT NULL DEFAULT '',
-                apartment_name TEXT DEFAULT '',
-                amount TEXT DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'pending', -- pending, approved, rejected, followed
-                submitted_at TEXT NOT NULL,
-                feishu_url TEXT DEFAULT '',
-                detail TEXT DEFAULT '',
-                is_followed INTEGER NOT NULL DEFAULT 0,
-                synced_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS payment_tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                external_id TEXT UNIQUE,
-                customer_name TEXT NOT NULL,
-                task_title TEXT NOT NULL,
-                amount TEXT DEFAULT '',
-                due_date TEXT DEFAULT '',
-                assignee TEXT DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'pending', -- pending, paid
-                feishu_url TEXT DEFAULT '',
-                note TEXT DEFAULT '',
-                synced_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS tomorrow_notes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                content TEXT NOT NULL,
-                target_date TEXT NOT NULL, -- YYYY-MM-DD
-                is_promoted INTEGER NOT NULL DEFAULT 0,
-                is_done INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS app_settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-            """
+    pk = "SERIAL PRIMARY KEY" if IS_PG else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    statements = [
+        f"""
+        CREATE TABLE IF NOT EXISTS urgent_todos (
+            id {pk},
+            title TEXT NOT NULL,
+            priority TEXT NOT NULL DEFAULT 'high',
+            is_done INTEGER NOT NULL DEFAULT 0,
+            due_date TEXT,
+            note TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
         )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS after_sales (
+            id {pk},
+            apartment_name TEXT NOT NULL,
+            contact_name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            issue TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS customers (
+            id {pk},
+            category TEXT NOT NULL DEFAULT 'A',
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            apartment_name TEXT NOT NULL,
+            project_intro TEXT NOT NULL DEFAULT '',
+            is_closed INTEGER NOT NULL DEFAULT 0,
+            closed_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS approvals (
+            id {pk},
+            external_id TEXT UNIQUE,
+            title TEXT NOT NULL,
+            approval_type TEXT NOT NULL DEFAULT '硬件采购V3',
+            applicant TEXT NOT NULL DEFAULT '',
+            apartment_name TEXT DEFAULT '',
+            amount TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending',
+            submitted_at TEXT NOT NULL,
+            feishu_url TEXT DEFAULT '',
+            detail TEXT DEFAULT '',
+            is_followed INTEGER NOT NULL DEFAULT 0,
+            synced_at TEXT NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS payment_tasks (
+            id {pk},
+            external_id TEXT UNIQUE,
+            customer_name TEXT NOT NULL,
+            task_title TEXT NOT NULL,
+            amount TEXT DEFAULT '',
+            due_date TEXT DEFAULT '',
+            assignee TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending',
+            feishu_url TEXT DEFAULT '',
+            note TEXT DEFAULT '',
+            synced_at TEXT NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS tomorrow_notes (
+            id {pk},
+            content TEXT NOT NULL,
+            target_date TEXT NOT NULL,
+            is_promoted INTEGER NOT NULL DEFAULT 0,
+            is_done INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+        """,
+    ]
+    with db_cursor() as cur:
+        for stmt in statements:
+            cur.execute(stmt)
+
+
+def _count(cur, table: str) -> int:
+    row = cur.execute(f"SELECT COUNT(*) AS cnt FROM {table}").fetchone()
+    return row["cnt"] if row else 0
 
 
 def seed_demo_data():
@@ -119,8 +187,7 @@ def seed_demo_data():
     iso_now = now.isoformat(timespec="seconds")
 
     with db_cursor() as cur:
-        # Only seed if empty
-        if cur.execute("SELECT COUNT(*) FROM urgent_todos").fetchone()[0] == 0:
+        if _count(cur, "urgent_todos") == 0:
             cur.executemany(
                 "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
@@ -130,7 +197,7 @@ def seed_demo_data():
                 ],
             )
 
-        if cur.execute("SELECT COUNT(*) FROM after_sales").fetchone()[0] == 0:
+        if _count(cur, "after_sales") == 0:
             cur.executemany(
                 "INSERT INTO after_sales (apartment_name, contact_name, phone, issue, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
@@ -139,7 +206,7 @@ def seed_demo_data():
                 ],
             )
 
-        if cur.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0:
+        if _count(cur, "customers") == 0:
             cur.executemany(
                 "INSERT INTO customers (category, name, phone, apartment_name, project_intro, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
@@ -150,7 +217,7 @@ def seed_demo_data():
                 ],
             )
 
-        if cur.execute("SELECT COUNT(*) FROM approvals").fetchone()[0] == 0:
+        if _count(cur, "approvals") == 0:
             cur.executemany(
                 """INSERT INTO approvals
                    (external_id, title, approval_type, applicant, apartment_name, amount, status, submitted_at, feishu_url, detail, is_followed, synced_at)
@@ -187,7 +254,7 @@ def seed_demo_data():
                 ],
             )
 
-        if cur.execute("SELECT COUNT(*) FROM payment_tasks").fetchone()[0] == 0:
+        if _count(cur, "payment_tasks") == 0:
             cur.executemany(
                 """INSERT INTO payment_tasks
                    (external_id, customer_name, task_title, amount, due_date, assignee, status, feishu_url, note, synced_at)
@@ -199,7 +266,7 @@ def seed_demo_data():
                 ],
             )
 
-        if cur.execute("SELECT COUNT(*) FROM tomorrow_notes").fetchone()[0] == 0:
+        if _count(cur, "tomorrow_notes") == 0:
             cur.executemany(
                 "INSERT INTO tomorrow_notes (content, target_date, is_promoted, is_done, created_at) VALUES (?, ?, ?, ?, ?)",
                 [
@@ -209,10 +276,10 @@ def seed_demo_data():
             )
 
         cur.execute(
-            "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('last_approval_sync', ?)",
+            "INSERT INTO app_settings (key, value) VALUES ('last_approval_sync', ?) ON CONFLICT(key) DO NOTHING",
             (iso_now,),
         )
         cur.execute(
-            "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('last_payment_sync', ?)",
+            "INSERT INTO app_settings (key, value) VALUES ('last_payment_sync', ?) ON CONFLICT(key) DO NOTHING",
             (iso_now,),
         )
