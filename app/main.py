@@ -15,7 +15,7 @@ from app.db import clear_all_data, db_cursor, init_db, seed_demo_data
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-0051"
+APP_VERSION = "20261209-0912"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -85,7 +85,7 @@ class AuthCheck(BaseModel):
 
 
 class TodoCreate(BaseModel):
-    title: str = Field(..., description="待办事项内容")
+    title: str = Field("", description="待办事项内容")
     priority: str = Field("high", description="优先级: high / medium / low")
     due_date: Optional[str] = Field(None, description="截止日期 YYYY-MM-DD")
     note: str = Field("", description="备注")
@@ -100,10 +100,10 @@ class TodoUpdate(BaseModel):
 
 
 class AfterSaleCreate(BaseModel):
-    apartment_name: str = Field(..., description="公寓名称")
-    contact_name: str = Field(..., description="负责人姓名")
-    phone: str = Field(..., description="联系电话")
-    issue: str = Field(..., description="售后具体问题")
+    apartment_name: str = Field("", description="公寓名称")
+    contact_name: str = Field("", description="负责人姓名")
+    phone: str = Field("", description="联系电话")
+    issue: str = Field("", description="售后具体问题")
     status: str = Field("pending", description="状态: pending / in_progress / resolved")
 
 
@@ -117,9 +117,9 @@ class AfterSaleUpdate(BaseModel):
 
 class CustomerCreate(BaseModel):
     category: str = Field("A", description="客户分类: A 或 B")
-    name: str = Field(..., description="客户姓名")
-    phone: str = Field(..., description="联系电话")
-    apartment_name: str = Field(..., description="公寓名称")
+    name: str = Field("", description="客户姓名")
+    phone: str = Field("", description="联系电话")
+    apartment_name: str = Field("", description="公寓名称")
     project_intro: str = Field("", description="项目介绍")
 
 
@@ -185,7 +185,7 @@ class PaymentTaskUpdate(BaseModel):
 
 
 class TomorrowNoteCreate(BaseModel):
-    content: str = Field(..., description="明日反馈问题随手记内容")
+    content: str = Field("", description="明日反馈问题随手记内容")
     target_date: Optional[str] = Field(None, description="提醒日期 YYYY-MM-DD，默认明天")
 
 
