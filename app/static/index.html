@@ -270,6 +270,48 @@
       padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 500;
     }
 
+    /* ===== 数据报表 ===== */
+    .report-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .report-toolbar select, .report-toolbar input {
+      padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 13px;
+    }
+    .report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .report-kpi {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      background: var(--surface-2);
+    }
+    .report-kpi-label { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 5px; }
+    .report-kpi-val { font-size: 21px; font-weight: 800; margin-top: 5px; font-variant-numeric: tabular-nums; letter-spacing: -0.4px; }
+    .report-kpi-val.primary { color: var(--primary); }
+    .report-kpi-val.warning { color: var(--warning); }
+    .report-kpi-val.danger { color: var(--danger); }
+    .report-kpi-val.success { color: var(--success); }
+    .report-kpi-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; }
+    .trend-bars { display: flex; align-items: flex-end; gap: 6px; height: 132px; padding: 6px 2px 0; overflow-x: auto; }
+    .trend-bar-wrap { flex: 1 0 42px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 5px; }
+    .trend-bar {
+      width: 100%; max-width: 34px; border-radius: 5px 5px 3px 3px; min-height: 3px;
+      background: linear-gradient(180deg, var(--primary), rgba(59,130,246,0.45)); transition: opacity .12s;
+    }
+    .trend-bar-wrap:hover .trend-bar { opacity: .78; }
+    .trend-bar-val { font-size: 10.5px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .trend-bar-label { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+    .trend-bar-wrap.current .trend-bar { background: linear-gradient(180deg, #f43f5e, rgba(244,63,94,0.5)); }
+    .trend-bar-wrap.current .trend-bar-label { color: var(--danger); font-weight: 700; }
+    .ledger-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ledger-table th {
+      text-align: left; padding: 8px 10px; font-size: 12px; color: var(--text-2);
+      font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .ledger-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .ledger-table tr:last-child td { border-bottom: 0; }
+    .ledger-table tbody tr:hover td { background: var(--surface-2); }
+    .ledger-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ledger-wrap { overflow-x: auto; }
+    .ledger-empty { text-align: center; padding: 26px 12px; color: var(--text-3); font-size: 13px; }
+    .report-section-title { font-size: 13.5px; font-weight: 700; margin: 16px 0 8px; display: flex; align-items: center; gap: 7px; }
+
     /* Due Alert Banner */
     .due-banner {
       background: var(--warning-soft); border: 1px solid var(--warning);
@@ -301,6 +343,8 @@
     }
     .modal h3 { margin: 0 0 14px; font-size: 17px; }
     .form-group { margin-bottom: 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-row .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 4px; font-weight: 500; }
     .form-control {
       width: 100%; padding: 9px 12px; border-radius: 10px;
@@ -448,6 +492,11 @@
       }
       .dash-grid { grid-template-columns: 1fr; }
       .todo-groups, .todo-group-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .report-kpi-val { font-size: 18px; }
+      .ledger-table { min-width: 660px; }
+      .ledger-table td, .ledger-table th { padding: 8px; }
+      .trend-bar-wrap { flex: 0 0 46px; }
       .mobile-nav { display: grid; }
       .fab { bottom: calc(96px + var(--safe-bottom)); right: 16px; padding: 12px 18px; font-size: 14.5px; }
     }
@@ -539,6 +588,14 @@
         </span>
         <span class="badge" id="nav-badge-notes">0</span>
       </div>
+      <div class="nav-item" data-view="reports" onclick="switchView('reports')">
+        <span class="nav-label">
+          <span class="nav-icon" style="background:#eef2ff;color:#4f46e5;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2" fill="none"/><rect x="3" y="9" width="4" height="10" rx="1.2" fill="currentColor" fill-opacity=".2"/><rect x="9" y="5" width="4" height="14" rx="1.2" fill="currentColor" fill-opacity=".2"/><rect x="15" y="13" width="4" height="6" rx="1.2" fill="currentColor" fill-opacity=".2"/></svg>
+          </span>
+          <span>数据报表</span>
+        </span>
+      </div>
       <div class="nav-item" data-view="settings" onclick="switchView('settings')">
         <span class="nav-label">
           <span class="nav-icon" style="background:#f0f9ff;color:#0ea5e9;">
@@ -624,7 +681,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-1646";
+    const CLIENT_VERSION = "20261209-2306";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -641,6 +698,11 @@
     let CUSTOMER_SUBTAB = "A"; // A, B, closed
     const TODO_GROUPS_OPEN = { high: true, medium: true, low: true, done: false };
     let TODO_DASH_GROUP = null;
+    let REPORT_TAB = "deals"; // deals | payments
+    let REPORT_VIEW = "all"; // all | month | year
+    let REPORT_YEAR = String(new Date().getFullYear());
+    let REPORT_MONTH = String(new Date().getMonth() + 1);
+    let REPORT_CACHE = { deals: null, payments: null };
     let FEISHU_SUBTAB = "approvals"; // for mobile combined tab
 
     // Theme init
@@ -885,7 +947,8 @@
         customers: ["A / B 类客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed}`],
         approvals: ["飞书已发起待审批推送", `按飞书审批类别分类 · 最近推送：${formatDateTimeHM(DATA.sync_info.last_approval_sync)}`],
         payments: ["待回款客户任务（按客户聚合）", `最近推送：${formatDateTimeHM(DATA.sync_info.last_payment_sync)}`],
-        notes: ["明日反馈问题随手记", "到次日自动置顶提醒，可一键转入紧急待办"],
+        reports: ["数据报表台账", "未成交客户预计成交金额 · 已成交客户预计回款金额"],
+        notes: ["明日反馈问题随手记", "到次日自动置顶提醒，可一键转入待办"],
         settings: ["系统设置", "飞书推送配置与接口说明"],
       };
       const [t, sub] = titleMap[CURRENT_VIEW] || ["工作台", ""];
@@ -902,6 +965,7 @@
       else if (CURRENT_VIEW === "customers") root.innerHTML = renderCustomersPanel();
       else if (CURRENT_VIEW === "approvals") root.innerHTML = renderApprovalsView();
       else if (CURRENT_VIEW === "payments") root.innerHTML = renderPaymentsPanel();
+      else if (CURRENT_VIEW === "reports") root.innerHTML = renderReportsPanel();
       else if (CURRENT_VIEW === "notes") root.innerHTML = renderNotesPanel();
       else if (CURRENT_VIEW === "settings") root.innerHTML = renderSettingsPanel();
     }
@@ -942,6 +1006,18 @@
           <div class="kpi-card" onclick="switchView('customers')">
             <div class="kpi-label">${ICONS.customers}<span>A类可成交客户</span></div>
             <div class="kpi-val success">${s.customers_a}</div>
+          </div>
+        </div>
+        <div class="kpi-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+          <div class="kpi-card" onclick="switchView('reports')">
+            <div class="kpi-label"><span>📈 本月预计成交</span></div>
+            <div class="kpi-val primary" style="font-size:22px;">${fmtMoney((DATA.report_summary || {}).deal ? DATA.report_summary.deal.current_month_amount : 0)}</div>
+            <div class="report-kpi-sub">逾期未成交 ${fmtMoney((DATA.report_summary || {}).deal ? DATA.report_summary.deal.overdue_amount : 0)}</div>
+          </div>
+          <div class="kpi-card" onclick="switchView('reports')">
+            <div class="kpi-label"><span>💰 本月预计回款</span></div>
+            <div class="kpi-val success" style="font-size:22px;">${fmtMoney((DATA.report_summary || {}).payment ? DATA.report_summary.payment.current_month_amount : 0)}</div>
+            <div class="report-kpi-sub">逾期未回款 ${fmtMoney((DATA.report_summary || {}).payment ? DATA.report_summary.payment.overdue_amount : 0)}</div>
           </div>
         </div>
         <div class="dash-grid">
@@ -1093,6 +1169,13 @@
                   </div>
                   <div class="card-meta">${phoneActions(c.phone)}</div>
                   <div class="card-desc">${esc(c.project_intro || "暂无项目介绍")}</div>
+                  ${(c.unit_count || c.expected_amount || c.expected_deal_date) ? `
+                    <div class="card-meta">
+                      ${c.unit_count ? `<span>🏠 ${c.unit_count} 套</span>` : ""}
+                      ${c.expected_amount ? `<span class="amount-pill" style="font-size:13px;padding:2px 9px;">${fmtMoney(c.expected_amount)}</span>` : ""}
+                      ${c.expected_deal_date ? `<span>📅 预计 ${esc(c.expected_deal_date)}</span>` : ""}
+                    </div>
+                  ` : ""}
                   ${c.follow_up ? `<div class="card-follow">📌 待跟进：${esc(c.follow_up)}</div>` : ""}
                   <div class="card-actions">
                     ${!c.is_closed && c.category === "A" ? `<button class="btn btn-success btn-sm" onclick="closeCustomer(${c.id})">✅ 勾选成交（移出A类）</button>` : ""}
@@ -1193,12 +1276,14 @@
                         </div>
                         <div class="card-meta" style="margin-top:0;">
                           ${t.due_date ? `<span>📅 截止：${esc(t.due_date)}</span>` : ""}
+                          <span>💰 预计回款：${t.expected_pay_date ? esc(t.expected_pay_date) : "未设置"}</span>
                           ${t.note ? `<span>💬 ${esc(t.note)}</span>` : ""}
                         </div>
                         <div class="card-actions" style="margin-top:2px;">
                           <button class="btn ${t.status === "paid" ? "btn-ghost" : "btn-success"} btn-sm" onclick="togglePaymentStatus(${t.id}, '${t.status === "paid" ? "pending" : "paid"}')">
                             ${t.status === "paid" ? "已回款 ↩️" : "标记已回款"}
                           </button>
+                          <button class="btn btn-ghost btn-sm" onclick="editPaymentDate(${t.id}, '${esc(t.expected_pay_date || "")}')">✏️ 预计回款时间</button>
                           ${t.feishu_url ? `<a class="btn btn-ghost btn-sm" href="${esc(t.feishu_url)}" target="_blank">打开飞书任务 ↗</a>` : ""}
                         </div>
                       </div>
@@ -1241,6 +1326,245 @@
             </div>
           `}
         </div>
+      `;
+    }
+
+    function fmtMoney(n) {
+      const v = Number(n || 0);
+      if (!v) return "¥0";
+      if (Math.abs(v) >= 10000) {
+        const wan = v / 10000;
+        return "¥" + (Math.abs(wan) >= 100 ? wan.toFixed(0) : wan.toFixed(1)) + "万";
+      }
+      return "¥" + v.toLocaleString("zh-CN");
+    }
+    function fmtMoneyFull(n) {
+      return "¥" + Number(n || 0).toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+    }
+    function monthLabel(m) {
+      if (!m) return "未排期";
+      return `${Number(m.slice(5, 7))}月`;
+    }
+
+    async function loadReport(tab) {
+      const params = new URLSearchParams({ view: REPORT_VIEW });
+      if (REPORT_VIEW !== "all") params.set("year", REPORT_YEAR);
+      if (REPORT_VIEW === "month") params.set("month", REPORT_MONTH);
+      const data = await api(`/api/reports/${tab === "deals" ? "deals" : "payments"}?${params.toString()}`);
+      REPORT_CACHE[tab] = data;
+      renderCurrentView();
+    }
+
+    function switchReportTab(tab) {
+      REPORT_TAB = tab;
+      if (REPORT_CACHE[tab]) renderCurrentView();
+      else loadReport(tab).catch(() => showToast("报表加载失败"));
+    }
+
+    function changeReportView(view) {
+      REPORT_VIEW = view;
+      loadReport(REPORT_TAB).catch(() => showToast("报表加载失败"));
+    }
+    function changeReportYear(year) {
+      REPORT_YEAR = year;
+      loadReport(REPORT_TAB).catch(() => showToast("报表加载失败"));
+    }
+    function changeReportMonth(month) {
+      REPORT_MONTH = month;
+      loadReport(REPORT_TAB).catch(() => showToast("报表加载失败"));
+    }
+
+    function renderTrend(trend, currentMonth) {
+      if (!trend || trend.length === 0) return "";
+      const max = Math.max(...trend.map(x => x.amount), 1);
+      return `
+        <div class="trend-bars">
+          ${trend.map(x => {
+            const h = Math.max(3, Math.round((x.amount / max) * 88));
+            return `
+              <div class="trend-bar-wrap ${x.month === currentMonth ? "current" : ""}" title="${x.month}：${fmtMoneyFull(x.amount)} · ${x.count} 项">
+                <div class="trend-bar-val">${x.amount ? fmtMoney(x.amount) : "-"}</div>
+                <div class="trend-bar" style="height:${h}px;"></div>
+                <div class="trend-bar-label">${monthLabel(x.month)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderReportToolbar() {
+      const years = [];
+      const now = new Date().getFullYear();
+      for (let y = now - 2; y <= now + 2; y++) years.push(String(y));
+      return `
+        <div class="report-toolbar">
+          <select onchange="changeReportView(this.value)">
+            <option value="all" ${REPORT_VIEW === "all" ? "selected" : ""}>全部月份</option>
+            <option value="month" ${REPORT_VIEW === "month" ? "selected" : ""}>按月</option>
+            <option value="year" ${REPORT_VIEW === "year" ? "selected" : ""}>按年</option>
+          </select>
+          ${REPORT_VIEW !== "all" ? `
+            <select onchange="changeReportYear(this.value)">
+              ${years.map(y => `<option value="${y}" ${REPORT_YEAR === y ? "selected" : ""}>${y} 年</option>`).join("")}
+            </select>
+          ` : ""}
+          ${REPORT_VIEW === "month" ? `
+            <select onchange="changeReportMonth(this.value)">
+              ${Array.from({ length: 12 }, (_, i) => String(i + 1)).map(m => `<option value="${m}" ${REPORT_MONTH === m ? "selected" : ""}>${m} 月</option>`).join("")}
+            </select>
+          ` : ""}
+          <button class="btn btn-ghost btn-sm" onclick="loadReport(REPORT_TAB)">🔄 刷新</button>
+        </div>
+      `;
+    }
+
+    function renderReportsPanel() {
+      const tab = REPORT_TAB;
+      const data = REPORT_CACHE[tab];
+      const tabHtml = `
+        <div class="sub-tabs">
+          <button class="sub-tab ${tab === "deals" ? "active" : ""}" onclick="switchReportTab('deals')">📈 未成交客户台账</button>
+          <button class="sub-tab ${tab === "payments" ? "active" : ""}" onclick="switchReportTab('payments')">💰 回款台账</button>
+        </div>
+      `;
+      if (!data) {
+        setTimeout(() => loadReport(tab).catch(() => {}), 0);
+        return `<div class="panel">${tabHtml}<div class="ledger-empty">报表加载中…</div></div>`;
+      }
+      const kpis = tab === "deals" ? `
+        <div class="report-kpis">
+          <div class="report-kpi">
+            <div class="report-kpi-label">📅 本月预计成交</div>
+            <div class="report-kpi-val primary">${fmtMoney(data.current_month_amount)}</div>
+            <div class="report-kpi-sub">${data.current_month} · 含逾期 ${fmtMoney(data.overdue_amount)}</div>
+          </div>
+          <div class="report-kpi">
+            <div class="report-kpi-label">⏭ 下月预计成交</div>
+            <div class="report-kpi-val success">${fmtMoney(data.next_month_amount)}</div>
+            <div class="report-kpi-sub">按下月客户预计成交时间汇总</div>
+          </div>
+          <div class="report-kpi">
+            <div class="report-kpi-label">⚡ 逾期未成交</div>
+            <div class="report-kpi-val danger">${fmtMoney(data.overdue_amount)}</div>
+            <div class="report-kpi-sub">${data.overdue_count} 户 · 已计入本月</div>
+          </div>
+          <div class="report-kpi">
+            <div class="report-kpi-label">🏢 台账客户 / 套数</div>
+            <div class="report-kpi-val">${data.total_count} 户 / ${data.total_units} 套</div>
+            <div class="report-kpi-sub">金额合计 ${fmtMoneyFull(data.total_amount)}</div>
+          </div>
+        </div>
+      ` : `
+        <div class="report-kpis">
+          <div class="report-kpi">
+            <div class="report-kpi-label">📅 本月预计回款</div>
+            <div class="report-kpi-val primary">${fmtMoney(data.current_month_amount)}</div>
+            <div class="report-kpi-sub">${data.current_month} · 含逾期 ${fmtMoney(data.overdue_amount)}</div>
+          </div>
+          <div class="report-kpi">
+            <div class="report-kpi-label">⏭ 下月预计回款</div>
+            <div class="report-kpi-val success">${fmtMoney(data.next_month_amount)}</div>
+            <div class="report-kpi-sub">按下月预计回款时间汇总</div>
+          </div>
+          <div class="report-kpi">
+            <div class="report-kpi-label">⚡ 逾期未回款</div>
+            <div class="report-kpi-val danger">${fmtMoney(data.overdue_amount)}</div>
+            <div class="report-kpi-sub">${data.overdue_count} 项 · 已计入本月</div>
+          </div>
+          <div class="report-kpi">
+            <div class="report-kpi-label">🏢 涉及客户 / 任务</div>
+            <div class="report-kpi-val">${data.customers.length} 户 / ${data.total_count} 项</div>
+            <div class="report-kpi-sub">金额合计 ${fmtMoneyFull(data.total_amount)}</div>
+          </div>
+        </div>
+      `;
+
+      const trendHtml = `
+        <div class="report-section-title">📊 未来 12 个月预计${tab === "deals" ? "成交" : "回款"}趋势</div>
+        ${renderTrend(data.trend, data.current_month)}
+      `;
+
+      const ledger = tab === "deals" ? renderDealLedger(data) : renderPaymentLedger(data);
+
+      return `
+        <div class="panel">
+          ${tabHtml}
+          ${renderReportToolbar()}
+          ${kpis}
+          ${trendHtml}
+          ${ledger}
+        </div>
+      `;
+    }
+
+    function renderDealLedger(data) {
+      const rows = data.items;
+      return `
+        <div class="report-section-title">📋 未成交客户台账（${rows.length} 户）</div>
+        ${rows.length === 0 ? `<div class="ledger-empty">当前筛选条件下暂无未成交客户</div>` : `
+          <div class="ledger-wrap">
+            <table class="ledger-table">
+              <thead><tr>
+                <th>客户</th><th>分类</th><th>公寓</th>
+                <th class="ledger-num">套数</th>
+                <th class="ledger-num">预计成交金额</th>
+                <th>预计成交时间</th><th>状态</th>
+              </tr></thead>
+              <tbody>
+                ${rows.map(r => {
+                  const overdue = r.month && r.month < data.current_month;
+                  return `
+                    <tr>
+                      <td>${esc(r.name || "-")}${r.phone ? `<div class="card-desc" style="margin-top:2px;font-size:12px;">${esc(r.phone)}</div>` : ""}</td>
+                      <td><span class="badge ${r.category === "A" ? "badge-danger" : "badge-primary"}">${r.category} 类</span></td>
+                      <td>${esc(r.apartment_name || "-")}</td>
+                      <td class="ledger-num">${r.units || "-"}</td>
+                      <td class="ledger-num"><strong>${fmtMoneyFull(r.amount)}</strong></td>
+                      <td>${esc(r.expected_date || "未填写")}</td>
+                      <td>${overdue ? `<span class="badge badge-danger">逾期</span>` : r.month ? `<span class="badge badge-warning">${monthLabel(r.month)}</span>` : `<span class="badge">未排期</span>`}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
+      `;
+    }
+
+    function renderPaymentLedger(data) {
+      const customers = data.customers;
+      return `
+        <div class="report-section-title">📋 按客户汇总未回款（${customers.length} 户）</div>
+        ${customers.length === 0 ? `<div class="ledger-empty">当前筛选条件下暂无待回款客户</div>` : `
+          <div class="ledger-wrap">
+            <table class="ledger-table">
+              <thead><tr>
+                <th>客户</th><th class="ledger-num">任务数</th>
+                <th class="ledger-num">未回款总额</th><th>明细</th>
+              </tr></thead>
+              <tbody>
+                ${customers.map(c => `
+                  <tr>
+                    <td><strong>${esc(c.customer_name || "-")}</strong></td>
+                    <td class="ledger-num">${c.count}</td>
+                    <td class="ledger-num"><strong>${fmtMoneyFull(c.total_amount)}</strong></td>
+                    <td>
+                      ${c.items.map(i => `
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:3px;">
+                          <span>${esc(i.task_title)}</span>
+                          <span class="amount-pill" style="font-size:13px;padding:1px 8px;">${fmtMoneyFull(i.amount)}</span>
+                          <span style="color:var(--text-3);font-size:12px;">${i.expected_date ? esc(i.expected_date) : "未排期"}</span>
+                        </div>
+                      `).join("")}
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `}
       `;
     }
 
@@ -1381,7 +1705,12 @@
         <div class="form-group"><label>客户姓名</label><input id="f-name" class="form-control" value="${val("name")}" placeholder="例如：王总（选填）" /></div>
         <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" value="${val("phone")}" placeholder="137...（选填）" /></div>
         <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" value="${val("apartment_name")}" placeholder="例如：星辰国际公寓（选填）" /></div>
-        <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品、预计成交时间等（选填）">${val("project_intro")}</textarea></div>
+        <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品等（选填）">${val("project_intro")}</textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label>套数</label><input id="f-units" class="form-control" type="number" min="0" step="1" value="${isEdit ? (customer.unit_count || "") : ""}" placeholder="例如：120" /></div>
+          <div class="form-group"><label>预计成交金额（元）</label><input id="f-amount" class="form-control" type="number" min="0" step="0.01" value="${isEdit && customer.expected_amount ? customer.expected_amount : ""}" placeholder="例如：360000" /></div>
+        </div>
+        <div class="form-group"><label>预计成交时间</label><input id="f-deal-date" class="form-control" type="month" value="${isEdit ? (customer.expected_deal_date || "").slice(0, 7) : ""}" /></div>
         <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="每行一条，开头写日期，例如：下周三，跟进采购（到期自动进待办）">${val("follow_up")}</textarea></div>
       `, async () => {
         const body = {
@@ -1391,6 +1720,9 @@
           apartment_name: document.getElementById("f-apt").value.trim(),
           project_intro: document.getElementById("f-intro").value.trim(),
           follow_up: document.getElementById("f-follow").value.trim(),
+          unit_count: parseInt(document.getElementById("f-units").value || "0", 10) || 0,
+          expected_amount: parseFloat(document.getElementById("f-amount").value || "0") || 0,
+          expected_deal_date: document.getElementById("f-deal-date").value || "",
         };
         if (isEdit) {
           await api(`/api/customers/${customer.id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -1433,6 +1765,16 @@
     async function deleteCustomer(id) { await api(`/api/customers/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
     async function toggleApprovalFollow(id, is_followed) { await api(`/api/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ is_followed }) }); showToast(is_followed ? "已标记催办" : "已取消标记"); await loadDashboard(); }
     async function togglePaymentStatus(id, status) { await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast(status === "paid" ? "已标记回款 ✅" : "已恢复待回款"); await loadDashboard(); }
+    function editPaymentDate(id, current) {
+      openModal("设置预计回款时间", `
+        <div class="form-group"><label>预计回款时间</label><input id="f-pay-date" class="form-control" type="date" value="${esc(current || "")}" /></div>
+        <div class="hint" style="color:var(--text-2);font-size:12.5px;">留空表示暂未确定，报表会归入「未排期」。</div>
+      `, async () => {
+        const val = document.getElementById("f-pay-date").value || "";
+        await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ expected_pay_date: val }) });
+        closeModal(); showToast("预计回款时间已更新"); await loadDashboard();
+      });
+    }
     async function promoteNote(id) { await api(`/api/tomorrow-notes/${id}/promote`, { method: "POST" }); showToast("已转入待办 ⚡"); await loadDashboard(); }
     async function deleteNote(id) { await api(`/api/tomorrow-notes/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
     async function saveWebhook() {

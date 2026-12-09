@@ -116,6 +116,9 @@ def init_db():
             apartment_name TEXT NOT NULL,
             project_intro TEXT NOT NULL DEFAULT '',
             follow_up TEXT NOT NULL DEFAULT '',
+            unit_count INTEGER NOT NULL DEFAULT 0,
+            expected_amount REAL NOT NULL DEFAULT 0,
+            expected_deal_date TEXT DEFAULT '',
             is_closed INTEGER NOT NULL DEFAULT 0,
             closed_at TEXT,
             created_at TEXT NOT NULL,
@@ -147,6 +150,7 @@ def init_db():
             task_title TEXT NOT NULL,
             amount TEXT DEFAULT '',
             due_date TEXT DEFAULT '',
+            expected_pay_date TEXT DEFAULT '',
             assignee TEXT DEFAULT '',
             status TEXT NOT NULL DEFAULT 'pending',
             feishu_url TEXT DEFAULT '',
@@ -188,12 +192,26 @@ def init_db():
         for stmt in statements:
             cur.execute(stmt)
         # 兼容已有数据库：表已存在时补上新增列（SQLite / PostgreSQL）
-        if IS_PG:
-            cur.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS follow_up TEXT NOT NULL DEFAULT ''")
-        else:
-            existing_cols = {r["name"] for r in cur.execute("PRAGMA table_info(customers)").fetchall()}
-            if "follow_up" not in existing_cols:
-                cur.execute("ALTER TABLE customers ADD COLUMN follow_up TEXT NOT NULL DEFAULT ''")
+        migrations = {
+            "customers": [
+                ("follow_up", "TEXT NOT NULL DEFAULT ''"),
+                ("unit_count", "INTEGER NOT NULL DEFAULT 0"),
+                ("expected_amount", "REAL NOT NULL DEFAULT 0"),
+                ("expected_deal_date", "TEXT DEFAULT ''"),
+            ],
+            "payment_tasks": [
+                ("expected_pay_date", "TEXT DEFAULT ''"),
+            ],
+        }
+        for table, columns in migrations.items():
+            if IS_PG:
+                for col, ddl in columns:
+                    cur.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {ddl}")
+            else:
+                existing_cols = {r["name"] for r in cur.execute(f"PRAGMA table_info({table})").fetchall()}
+                for col, ddl in columns:
+                    if col not in existing_cols:
+                        cur.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
 
 def _count(cur, table: str) -> int:

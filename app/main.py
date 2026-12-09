@@ -13,10 +13,11 @@ from pydantic import BaseModel, Field
 
 from app.db import clear_all_data, db_cursor, init_db, seed_demo_data
 from app.follow_up import parse_follow_up
+from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-1646"
+APP_VERSION = "20261209-2306"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -124,6 +125,9 @@ class CustomerCreate(BaseModel):
     apartment_name: str = Field("", description="公寓名称")
     project_intro: str = Field("", description="项目介绍")
     follow_up: str = Field("", description="待跟进事项")
+    unit_count: int = Field(0, description="套数")
+    expected_amount: float = Field(0, description="预计成交金额（元）")
+    expected_deal_date: str = Field("", description="预计成交时间 YYYY-MM-DD，可只填 YYYY-MM")
 
 
 class CustomerUpdate(BaseModel):
@@ -133,6 +137,9 @@ class CustomerUpdate(BaseModel):
     apartment_name: Optional[str] = None
     project_intro: Optional[str] = None
     follow_up: Optional[str] = None
+    unit_count: Optional[int] = None
+    expected_amount: Optional[float] = None
+    expected_deal_date: Optional[str] = None
     is_closed: Optional[bool] = None
 
 
@@ -169,6 +176,7 @@ class PaymentTaskPushItem(BaseModel):
     task_title: str = Field(..., description="待回款任务标题")
     amount: str = Field("", description="待回款金额")
     due_date: str = Field("", description="计划回款/截止日期")
+    expected_pay_date: str = Field("", description="预计回款时间 YYYY-MM-DD，可只填 YYYY-MM")
     assignee: str = Field("", description="负责人")
     status: str = Field("pending", description="状态: pending / paid")
     feishu_url: str = Field("", description="飞书任务链接")
@@ -186,6 +194,7 @@ class PaymentTaskPushPayload(BaseModel):
 class PaymentTaskUpdate(BaseModel):
     status: Optional[str] = None
     note: Optional[str] = None
+    expected_pay_date: Optional[str] = None
 
 
 class TomorrowNoteCreate(BaseModel):
@@ -312,6 +321,9 @@ def get_dashboard():
 
     due_notes = [n for n in tomorrow_notes if not n["is_done"] and not n["is_promoted"] and n["target_date"] <= today]
 
+    deal_data = deal_report()
+    payment_data = payment_report()
+
     return {
         "app_version": APP_VERSION,
         "today": today,
@@ -324,6 +336,10 @@ def get_dashboard():
             "approvals_pending": sum(1 for x in approvals if x["status"] == "pending"),
             "payments_pending": sum(1 for x in payment_tasks if x["status"] == "pending"),
             "due_notes_count": len(due_notes),
+            "expected_deal_amount": deal_data["current_month_amount"],
+            "expected_deal_overdue": deal_data["overdue_amount"],
+            "expected_payment_amount": payment_data["current_month_amount"],
+            "expected_payment_overdue": payment_data["overdue_amount"],
         },
         "todos": todos,
         "after_sales": after_sales,
@@ -336,6 +352,20 @@ def get_dashboard():
         "payment_groups": payment_groups,
         "tomorrow_notes": tomorrow_notes,
         "due_notes": due_notes,
+        "report_summary": {
+            "deal": {
+                "current_month_amount": deal_data["current_month_amount"],
+                "next_month_amount": deal_data["next_month_amount"],
+                "overdue_amount": deal_data["overdue_amount"],
+                "trend": deal_data["trend"],
+            },
+            "payment": {
+                "current_month_amount": payment_data["current_month_amount"],
+                "next_month_amount": payment_data["next_month_amount"],
+                "overdue_amount": payment_data["overdue_amount"],
+                "trend": payment_data["trend"],
+            },
+        },
         "sync_info": {
             "last_approval_sync": settings.get("last_approval_sync", ""),
             "last_payment_sync": settings.get("last_payment_sync", ""),
@@ -469,8 +499,20 @@ def create_customer(body: CustomerCreate):
     ts = now_iso()
     with db_cursor() as cur:
         cur.execute(
-            "INSERT INTO customers (category, name, phone, apartment_name, project_intro, follow_up, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
-            (cat, body.name.strip(), body.phone.strip(), body.apartment_name.strip(), body.project_intro.strip(), body.follow_up.strip(), ts, ts),
+            "INSERT INTO customers (category, name, phone, apartment_name, project_intro, follow_up, unit_count, expected_amount, expected_deal_date, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
+            (
+                cat,
+                body.name.strip(),
+                body.phone.strip(),
+                body.apartment_name.strip(),
+                body.project_intro.strip(),
+                body.follow_up.strip(),
+                max(0, int(body.unit_count or 0)),
+                max(0.0, float(body.expected_amount or 0)),
+                (body.expected_deal_date or "").strip(),
+                ts,
+                ts,
+            ),
         )
         customer_id = cur.lastrowid
         row = cur.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone()
@@ -481,10 +523,14 @@ def create_customer(body: CustomerCreate):
 @app.patch("/api/customers/{cid}", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
 def update_customer(cid: int, body: CustomerUpdate):
     fields = {}
-    for k in ("category", "name", "phone", "apartment_name", "project_intro", "follow_up"):
+    for k in ("category", "name", "phone", "apartment_name", "project_intro", "follow_up", "expected_deal_date"):
         val = getattr(body, k)
         if val is not None:
             fields[k] = val.strip().upper() if k == "category" else val.strip()
+    if body.unit_count is not None:
+        fields["unit_count"] = max(0, int(body.unit_count))
+    if body.expected_amount is not None:
+        fields["expected_amount"] = max(0.0, float(body.expected_amount))
     if body.is_closed is not None:
         fields["is_closed"] = 1 if body.is_closed else 0
         fields["closed_at"] = now_iso() if body.is_closed else None
@@ -702,13 +748,18 @@ async def push_feishu_payment_tasks(payload: Union[PaymentTaskPushPayload, Payme
             cur.execute(
                 """
                 INSERT INTO payment_tasks
-                    (external_id, customer_name, task_title, amount, due_date, assignee, status, feishu_url, note, synced_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (external_id, customer_name, task_title, amount, due_date, expected_pay_date, assignee, status, feishu_url, note, synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(external_id) DO UPDATE SET
                     customer_name=excluded.customer_name,
                     task_title=excluded.task_title,
                     amount=excluded.amount,
                     due_date=excluded.due_date,
+                    expected_pay_date=CASE
+                        WHEN excluded.expected_pay_date IS NULL OR excluded.expected_pay_date = ''
+                        THEN payment_tasks.expected_pay_date
+                        ELSE excluded.expected_pay_date
+                    END,
                     assignee=excluded.assignee,
                     status=excluded.status,
                     feishu_url=excluded.feishu_url,
@@ -721,6 +772,7 @@ async def push_feishu_payment_tasks(payload: Union[PaymentTaskPushPayload, Payme
                     item.task_title.strip(),
                     item.amount,
                     item.due_date,
+                    (item.expected_pay_date or "").strip(),
                     item.assignee,
                     item.status,
                     item.feishu_url,
@@ -756,6 +808,8 @@ def update_payment_task(tid: int, body: PaymentTaskUpdate):
         fields["status"] = body.status
     if body.note is not None:
         fields["note"] = body.note
+    if body.expected_pay_date is not None:
+        fields["expected_pay_date"] = body.expected_pay_date.strip()
     if not fields:
         raise HTTPException(status_code=400, detail="没有需要更新的字段")
     sets = ", ".join(f"{k} = ?" for k in fields)
@@ -772,6 +826,29 @@ def delete_payment_task(tid: int):
     with db_cursor() as cur:
         cur.execute("DELETE FROM payment_tasks WHERE id = ?", (tid,))
     return {"ok": True}
+
+
+# ==================== 8. 数据报表 ====================
+
+
+@app.get("/api/reports/deals", tags=["8.数据报表"], dependencies=[Depends(verify_auth)])
+def get_deal_report(
+    view: str = Query("all", description="all / month / year"),
+    year: Optional[str] = Query(None, description="筛选年份，如 2026"),
+    month: Optional[str] = Query(None, description="筛选月份 1-12（view=month 时生效）"),
+):
+    """未成交客户数据报表台账：A/B 类客户套数、金额、预计成交时间。"""
+    return deal_report(view=view, year=year, month=month)
+
+
+@app.get("/api/reports/payments", tags=["8.数据报表"], dependencies=[Depends(verify_auth)])
+def get_payment_report(
+    view: str = Query("all", description="all / month / year"),
+    year: Optional[str] = Query(None, description="筛选年份，如 2026"),
+    month: Optional[str] = Query(None, description="筛选月份 1-12（view=month 时生效）"),
+):
+    """已成交客户回款数据报表台账：按客户汇总未回款总额与预计回款时间。"""
+    return payment_report(view=view, year=year, month=month)
 
 
 # ==================== 7. 明日反馈问题随手记 ====================
