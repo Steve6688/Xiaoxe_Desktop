@@ -246,8 +246,11 @@
     .todo-group-summary-item {
       display: flex; align-items: center; justify-content: center; gap: 6px;
       padding: 7px 6px; border: 1px solid var(--border); border-radius: 9px;
-      background: var(--surface-2); font-size: 12.5px;
+      background: var(--surface-2);
+      font: inherit; font-size: 12.5px; color: var(--text); cursor: pointer;
     }
+    .todo-group-summary-item:hover { background: var(--primary-soft); }
+    .todo-group-summary-item.active { border-color: var(--primary); background: var(--primary-soft); }
 
     .amount-pill {
       display: inline-flex; align-items: center; gap: 3px;
@@ -621,7 +624,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-1643";
+    const CLIENT_VERSION = "20261209-1646";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -637,6 +640,7 @@
     let CURRENT_VIEW = "dashboard";
     let CUSTOMER_SUBTAB = "A"; // A, B, closed
     const TODO_GROUPS_OPEN = { high: true, medium: true, low: true, done: false };
+    let TODO_DASH_GROUP = null;
     let FEISHU_SUBTAB = "approvals"; // for mobile combined tab
 
     // Theme init
@@ -961,6 +965,7 @@
         { key: "low", label: "普通", badge: "badge-primary", items: pending.filter(x => x.priority !== "high" && x.priority !== "medium") },
         { key: "done", label: "已完成", badge: "badge-success", items: DATA.todos.filter(x => x.is_done) },
       ];
+      const dashGroup = groups.find(g => g.key === TODO_DASH_GROUP);
       const itemHtml = (t, showPriority = false) => `
         <div class="card">
           <div class="card-top">
@@ -987,9 +992,21 @@
           </div>
           ${compact ? `
             <div class="todo-group-summary">
-              ${groups.map(g => `<div class="todo-group-summary-item"><span class="todo-group-dot ${g.key}"></span><span>${g.label}</span><span class="badge ${g.badge}">${g.items.length}</span></div>`).join("")}
+              ${groups.map(g => `
+                <button class="todo-group-summary-item ${TODO_DASH_GROUP === g.key ? "active" : ""}" onclick="toggleDashTodoGroup('${g.key}')">
+                  <span class="todo-group-dot ${g.key}"></span><span>${g.label}</span>
+                  <span class="badge ${g.badge}">${g.items.length}</span>
+                  <span class="todo-group-arrow ${TODO_DASH_GROUP === g.key ? "open" : ""}">▾</span>
+                </button>
+              `).join("")}
             </div>
-            ${pending.length === 0 ? `<div class="empty">待办已全部清空 🎉</div>` : `<div class="list">${pending.slice(0, 5).map(t => itemHtml(t, true)).join("")}</div>`}
+            ${dashGroup ? `
+              ${dashGroup.items.length === 0
+                ? `<div class="todo-group-empty">暂无${dashGroup.label}待办</div>`
+                : `<div class="list">${dashGroup.items.map(t => itemHtml(t)).join("")}</div>`}
+            ` : `
+              ${pending.length === 0 ? `<div class="empty">待办已全部清空 🎉</div>` : `<div class="list">${pending.slice(0, 5).map(t => itemHtml(t, true)).join("")}</div>`}
+            `}
           ` : `
             <div class="todo-groups">
               ${groups.map(g => {
@@ -1400,6 +1417,10 @@
 
     function toggleTodoGroup(key) {
       TODO_GROUPS_OPEN[key] = !TODO_GROUPS_OPEN[key];
+      renderCurrentView();
+    }
+    function toggleDashTodoGroup(key) {
+      TODO_DASH_GROUP = TODO_DASH_GROUP === key ? null : key;
       renderCurrentView();
     }
     async function toggleTodo(id, is_done) { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ is_done }) }); await loadDashboard(); }

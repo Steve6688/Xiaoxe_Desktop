@@ -16,7 +16,7 @@ from app.follow_up import parse_follow_up
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-1643"
+APP_VERSION = "20261209-1646"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
