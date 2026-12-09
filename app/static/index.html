@@ -592,7 +592,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-1518";
+    const CLIENT_VERSION = "20261209-1537";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -1024,6 +1024,7 @@
                     ${!c.is_closed && c.category === "A" ? `<button class="btn btn-success btn-sm" onclick="closeCustomer(${c.id})">✅ 勾选成交（移出A类）</button>` : ""}
                     ${!c.is_closed && c.category === "B" ? `<button class="btn btn-primary btn-sm" onclick="upgradeCustomer(${c.id})">⬆️ 升为 A 类</button>` : ""}
                     ${c.is_closed ? `<button class="btn btn-ghost btn-sm" onclick="reopenCustomer(${c.id})">↩️ 恢复到列表</button>` : ""}
+                    <button class="btn btn-ghost btn-sm" onclick="editCustomer(${c.id})">✏️ 编辑</button>
                     <button class="btn btn-ghost btn-sm" onclick="deleteCustomer(${c.id})">删除</button>
                   </div>
                 </div>
@@ -1286,19 +1287,28 @@
       });
     }
 
-    function openCustomerModal(defaultCat = "A") {
-      openModal(`新增 ${defaultCat} 类客户`, `
+    function editCustomer(id) {
+      const all = [...(DATA.customers_a || []), ...(DATA.customers_b || []), ...(DATA.customers_closed || [])];
+      const c = all.find(x => x.id === id);
+      if (c) openCustomerModal(c.category, c);
+    }
+
+    function openCustomerModal(defaultCat = "A", customer = null) {
+      const isEdit = !!customer;
+      const cat = isEdit ? customer.category : defaultCat;
+      const val = key => esc(isEdit ? (customer[key] || "") : "");
+      openModal(`${isEdit ? "编辑" : "新增"} ${cat} 类客户`, `
         <div class="form-group"><label>客户分类</label>
           <select id="f-cat" class="form-control">
-            <option value="A" ${defaultCat === "A" ? "selected" : ""}>A 类（近期可成交）</option>
-            <option value="B" ${defaultCat === "B" ? "selected" : ""}>B 类（需持续跟进）</option>
+            <option value="A" ${cat === "A" ? "selected" : ""}>A 类（近期可成交）</option>
+            <option value="B" ${cat === "B" ? "selected" : ""}>B 类（需持续跟进）</option>
           </select>
         </div>
-        <div class="form-group"><label>客户姓名</label><input id="f-name" class="form-control" placeholder="例如：王总（选填）" /></div>
-        <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" placeholder="137...（选填）" /></div>
-        <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" placeholder="例如：星辰国际公寓（选填）" /></div>
-        <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品、预计成交时间等（选填）"></textarea></div>
-        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="例如：下周三前发报价单、约客户现场看房（选填）"></textarea></div>
+        <div class="form-group"><label>客户姓名</label><input id="f-name" class="form-control" value="${val("name")}" placeholder="例如：王总（选填）" /></div>
+        <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" value="${val("phone")}" placeholder="137...（选填）" /></div>
+        <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" value="${val("apartment_name")}" placeholder="例如：星辰国际公寓（选填）" /></div>
+        <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品、预计成交时间等（选填）">${val("project_intro")}</textarea></div>
+        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="例如：下周三前发报价单、约客户现场看房（选填）">${val("follow_up")}</textarea></div>
       `, async () => {
         const body = {
           category: document.getElementById("f-cat").value,
@@ -1308,8 +1318,14 @@
           project_intro: document.getElementById("f-intro").value.trim(),
           follow_up: document.getElementById("f-follow").value.trim(),
         };
-        await api("/api/customers", { method: "POST", body: JSON.stringify(body) });
-        closeModal(); showToast("已添加客户"); await loadDashboard();
+        if (isEdit) {
+          await api(`/api/customers/${customer.id}`, { method: "PATCH", body: JSON.stringify(body) });
+          closeModal(); showToast("客户信息已更新");
+        } else {
+          await api("/api/customers", { method: "POST", body: JSON.stringify(body) });
+          closeModal(); showToast("已添加客户");
+        }
+        await loadDashboard();
       });
     }
 
