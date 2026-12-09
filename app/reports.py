@@ -122,8 +122,14 @@ def deal_report(view: str = "all", year: Optional[str] = None, month: Optional[s
         ]
 
     items = []
+    excluded_count = 0
     for r in rows:
-        month_key = _month_key(r.get("expected_deal_date"))
+        units = int(r.get("unit_count") or 0)
+        amount = _parse_amount(r.get("expected_amount"))
+        # 套数与金额都没填的客户不纳入统计，避免台账被空行污染
+        if units <= 0 and amount <= 0:
+            excluded_count += 1
+            continue
         items.append(
             {
                 "id": r["id"],
@@ -131,10 +137,10 @@ def deal_report(view: str = "all", year: Optional[str] = None, month: Optional[s
                 "name": r["name"],
                 "phone": r.get("phone") or "",
                 "apartment_name": r.get("apartment_name") or "",
-                "units": int(r.get("unit_count") or 0),
-                "amount": _parse_amount(r.get("expected_amount")),
+                "units": units,
+                "amount": amount,
                 "expected_date": r.get("expected_deal_date") or "",
-                "month": month_key,
+                "month": _month_key(r.get("expected_deal_date")),
             }
         )
 
@@ -156,6 +162,7 @@ def deal_report(view: str = "all", year: Optional[str] = None, month: Optional[s
         "total_amount": total_amount,
         "total_units": total_units,
         "total_count": len(filtered),
+        "excluded_count": excluded_count,
         "overdue_amount": round(summary["overdue_amount"], 2),
         "overdue_count": summary["overdue_count"],
         "current_month_amount": round(bucket.get(current_month, {}).get("amount", 0.0), 2),

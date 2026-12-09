@@ -311,6 +311,7 @@
     .ledger-wrap { overflow-x: auto; }
     .ledger-empty { text-align: center; padding: 26px 12px; color: var(--text-3); font-size: 13px; }
     .report-section-title { font-size: 13.5px; font-weight: 700; margin: 16px 0 8px; display: flex; align-items: center; gap: 7px; }
+    .report-note { font-size: 12px; color: var(--text-3); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 
     /* Due Alert Banner */
     .due-banner {
@@ -681,7 +682,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-2306";
+    const CLIENT_VERSION = "20261209-2345";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -1502,6 +1503,7 @@
       const rows = data.items;
       return `
         <div class="report-section-title">📋 未成交客户台账（${rows.length} 户）</div>
+        ${data.excluded_count ? `<div class="report-note">已隐藏 ${data.excluded_count} 户未填套数/金额的客户（不计入统计）</div>` : ""}
         ${rows.length === 0 ? `<div class="ledger-empty">当前筛选条件下暂无未成交客户</div>` : `
           <div class="ledger-wrap">
             <table class="ledger-table">
