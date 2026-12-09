@@ -164,6 +164,19 @@ def init_db():
             created_at TEXT NOT NULL
         )
         """,
+        f"""
+        CREATE TABLE IF NOT EXISTS follow_up_tasks (
+            id {pk},
+            customer_id INTEGER NOT NULL,
+            customer_name TEXT DEFAULT '',
+            apartment_name TEXT DEFAULT '',
+            content TEXT NOT NULL,
+            target_date TEXT NOT NULL,
+            is_synced INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            synced_at TEXT
+        )
+        """,
         """
         CREATE TABLE IF NOT EXISTS app_settings (
             key TEXT PRIMARY KEY,
@@ -196,6 +209,6 @@ def seed_demo_data():
 def clear_all_data():
     """清空所有业务表数据（用于清理早期测试/示例数据）。"""
     with db_cursor() as cur:
-        for tbl in ("urgent_todos", "after_sales", "customers", "approvals", "payment_tasks", "tomorrow_notes"):
+        for tbl in ("urgent_todos", "after_sales", "customers", "approvals", "payment_tasks", "tomorrow_notes", "follow_up_tasks"):
             cur.execute(f"DELETE FROM {tbl}")
 

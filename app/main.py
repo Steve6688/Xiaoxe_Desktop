@@ -12,10 +12,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.db import clear_all_data, db_cursor, init_db, seed_demo_data
+from app.follow_up import parse_follow_up
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-1537"
+APP_VERSION = "20261209-1620"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -41,6 +42,7 @@ app.add_middleware(
 def on_startup():
     init_db()
     seed_demo_data()
+    sync_due_follow_ups()
 
 
 def now_iso() -> str:
@@ -216,12 +218,56 @@ def verify_pin(body: AuthCheck):
     raise HTTPException(status_code=401, detail="PIN 码错误")
 
 
+# ==================== 客户待跟进事项 → 每日紧急待办 ====================
+
+
+def refresh_follow_up_tasks(customer_id: int, follow_up_text: str):
+    """客户待跟进事项变更时重算提醒；已生成待办的记录保留，避免重复生成。"""
+    parsed = []
+    for line in (follow_up_text or "").splitlines():
+        result = parse_follow_up(line)
+        if result:
+            parsed.append(result)
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM follow_up_tasks WHERE customer_id = ? AND is_synced = 0", (customer_id,))
+        row = cur.execute("SELECT name, apartment_name FROM customers WHERE id = ?", (customer_id,)).fetchone()
+        if not row:
+            return
+        ts = now_iso()
+        for target_date, content in parsed:
+            cur.execute(
+                "INSERT INTO follow_up_tasks (customer_id, customer_name, apartment_name, content, target_date, is_synced, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
+                (customer_id, row["name"] or "", row["apartment_name"] or "", content, target_date, ts),
+            )
+
+
+def sync_due_follow_ups() -> int:
+    """把到期的客户待跟进事项转成每日紧急待办，每条只生成一次。"""
+    today = today_str()
+    with db_cursor() as cur:
+        due = cur.execute(
+            "SELECT * FROM follow_up_tasks WHERE is_synced = 0 AND target_date <= ? ORDER BY target_date, id",
+            (today,),
+        ).fetchall()
+        ts = now_iso()
+        for item in due:
+            title = f"【客户跟进】{item['customer_name'] or '客户'}：{item['content']}"
+            note = f"来源：客户待跟进事项 · {item['apartment_name'] or '未填公寓'} · 原定 {item['target_date']}"
+            cur.execute(
+                "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, 'medium', 0, ?, ?, ?, ?)",
+                (title, item["target_date"], note, ts, ts),
+            )
+            cur.execute("UPDATE follow_up_tasks SET is_synced = 1, synced_at = ? WHERE id = ?", (ts, item["id"]))
+    return len(due)
+
+
 # ==================== Dashboard ====================
 
 
 @app.get("/api/dashboard", tags=["总览"], dependencies=[Depends(verify_auth)])
 def get_dashboard():
     today = today_str()
+    sync_due_follow_ups()
     with db_cursor() as cur:
         todos = [dict(r) for r in cur.execute("SELECT * FROM urgent_todos ORDER BY is_done ASC, CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC").fetchall()]
         after_sales = [dict(r) for r in cur.execute("SELECT * FROM after_sales ORDER BY CASE status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END, id DESC").fetchall()]
@@ -426,7 +472,9 @@ def create_customer(body: CustomerCreate):
             "INSERT INTO customers (category, name, phone, apartment_name, project_intro, follow_up, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
             (cat, body.name.strip(), body.phone.strip(), body.apartment_name.strip(), body.project_intro.strip(), body.follow_up.strip(), ts, ts),
         )
-        row = cur.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone()
+        customer_id = cur.lastrowid
+        row = cur.execute("SELECT * FROM customers WHERE id = ?", (customer_id,)).fetchone()
+    refresh_follow_up_tasks(customer_id, body.follow_up)
     return dict(row)
 
 
@@ -449,6 +497,8 @@ def update_customer(cid: int, body: CustomerUpdate):
         row = cur.execute("SELECT * FROM customers WHERE id = ?", (cid,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="客户不存在")
+    if "follow_up" in fields:
+        refresh_follow_up_tasks(cid, fields["follow_up"])
     return dict(row)
 
 
@@ -492,6 +542,7 @@ def upgrade_customer_to_a(cid: int):
 def delete_customer(cid: int):
     with db_cursor() as cur:
         cur.execute("DELETE FROM customers WHERE id = ?", (cid,))
+        cur.execute("DELETE FROM follow_up_tasks WHERE customer_id = ?", (cid,))
     return {"ok": True}
 
 

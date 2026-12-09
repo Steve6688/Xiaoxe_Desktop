@@ -592,7 +592,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-1537";
+    const CLIENT_VERSION = "20261209-1620";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -1308,7 +1308,7 @@
         <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" value="${val("phone")}" placeholder="137...（选填）" /></div>
         <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" value="${val("apartment_name")}" placeholder="例如：星辰国际公寓（选填）" /></div>
         <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品、预计成交时间等（选填）">${val("project_intro")}</textarea></div>
-        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="例如：下周三前发报价单、约客户现场看房（选填）">${val("follow_up")}</textarea></div>
+        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="每行一条，开头写日期，例如：下周三，跟进采购（到期自动进每日紧急待办）">${val("follow_up")}</textarea></div>
       `, async () => {
         const body = {
           category: document.getElementById("f-cat").value,
