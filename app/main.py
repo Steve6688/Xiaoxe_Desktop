@@ -15,7 +15,7 @@ from app.db import clear_all_data, db_cursor, init_db, seed_demo_data
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-1230"
+APP_VERSION = "20261209-1518"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -121,6 +121,7 @@ class CustomerCreate(BaseModel):
     phone: str = Field("", description="联系电话")
     apartment_name: str = Field("", description="公寓名称")
     project_intro: str = Field("", description="项目介绍")
+    follow_up: str = Field("", description="待跟进事项")
 
 
 class CustomerUpdate(BaseModel):
@@ -129,6 +130,7 @@ class CustomerUpdate(BaseModel):
     phone: Optional[str] = None
     apartment_name: Optional[str] = None
     project_intro: Optional[str] = None
+    follow_up: Optional[str] = None
     is_closed: Optional[bool] = None
 
 
@@ -421,8 +423,8 @@ def create_customer(body: CustomerCreate):
     ts = now_iso()
     with db_cursor() as cur:
         cur.execute(
-            "INSERT INTO customers (category, name, phone, apartment_name, project_intro, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
-            (cat, body.name.strip(), body.phone.strip(), body.apartment_name.strip(), body.project_intro.strip(), ts, ts),
+            "INSERT INTO customers (category, name, phone, apartment_name, project_intro, follow_up, is_closed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
+            (cat, body.name.strip(), body.phone.strip(), body.apartment_name.strip(), body.project_intro.strip(), body.follow_up.strip(), ts, ts),
         )
         row = cur.execute("SELECT * FROM customers WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(row)
@@ -431,7 +433,7 @@ def create_customer(body: CustomerCreate):
 @app.patch("/api/customers/{cid}", tags=["3&4.A/B类客户"], dependencies=[Depends(verify_auth)])
 def update_customer(cid: int, body: CustomerUpdate):
     fields = {}
-    for k in ("category", "name", "phone", "apartment_name", "project_intro"):
+    for k in ("category", "name", "phone", "apartment_name", "project_intro", "follow_up"):
         val = getattr(body, k)
         if val is not None:
             fields[k] = val.strip().upper() if k == "category" else val.strip()

@@ -115,6 +115,7 @@ def init_db():
             phone TEXT NOT NULL,
             apartment_name TEXT NOT NULL,
             project_intro TEXT NOT NULL DEFAULT '',
+            follow_up TEXT NOT NULL DEFAULT '',
             is_closed INTEGER NOT NULL DEFAULT 0,
             closed_at TEXT,
             created_at TEXT NOT NULL,
@@ -173,6 +174,13 @@ def init_db():
     with db_cursor() as cur:
         for stmt in statements:
             cur.execute(stmt)
+        # 兼容已有数据库：表已存在时补上新增列（SQLite / PostgreSQL）
+        if IS_PG:
+            cur.execute("ALTER TABLE customers ADD COLUMN IF NOT EXISTS follow_up TEXT NOT NULL DEFAULT ''")
+        else:
+            existing_cols = {r["name"] for r in cur.execute("PRAGMA table_info(customers)").fetchall()}
+            if "follow_up" not in existing_cols:
+                cur.execute("ALTER TABLE customers ADD COLUMN follow_up TEXT NOT NULL DEFAULT ''")
 
 
 def _count(cur, table: str) -> int:
