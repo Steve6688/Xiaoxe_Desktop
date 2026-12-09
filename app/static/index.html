@@ -223,7 +223,7 @@
     .card-desc { color: var(--text-2); font-size: 13.5px; line-height: 1.55; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .card-follow { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 7px 10px; font-size: 13px; line-height: 1.5; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
     .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .todo-groups { display: flex; flex-direction: column; gap: 12px; }
+    .todo-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
     .todo-group { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
     .todo-group-head {
       width: 100%; display: flex; align-items: center; gap: 9px;
@@ -242,6 +242,12 @@
     .todo-group-body { padding: 10px 12px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
     .todo-group-body .card { padding: 10px 12px; }
     .todo-group-empty { color: var(--text-3); font-size: 13px; padding: 6px 2px; }
+    .todo-group-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .todo-group-summary-item {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 6px; border: 1px solid var(--border); border-radius: 9px;
+      background: var(--surface-2); font-size: 12.5px;
+    }
 
     .amount-pill {
       display: inline-flex; align-items: center; gap: 3px;
@@ -438,8 +444,12 @@
         max-height: 88vh;
       }
       .dash-grid { grid-template-columns: 1fr; }
+      .todo-groups, .todo-group-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .mobile-nav { display: grid; }
       .fab { bottom: calc(96px + var(--safe-bottom)); right: 16px; padding: 12px 18px; font-size: 14.5px; }
+    }
+    @media (max-width: 560px) {
+      .todo-groups, .todo-group-summary { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -611,7 +621,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-1637";
+    const CLIENT_VERSION = "20261209-1643";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -976,6 +986,9 @@
             <button class="btn btn-primary btn-sm" onclick="openTodoModal()">＋ 新增待办</button>
           </div>
           ${compact ? `
+            <div class="todo-group-summary">
+              ${groups.map(g => `<div class="todo-group-summary-item"><span class="todo-group-dot ${g.key}"></span><span>${g.label}</span><span class="badge ${g.badge}">${g.items.length}</span></div>`).join("")}
+            </div>
             ${pending.length === 0 ? `<div class="empty">待办已全部清空 🎉</div>` : `<div class="list">${pending.slice(0, 5).map(t => itemHtml(t, true)).join("")}</div>`}
           ` : `
             <div class="todo-groups">
