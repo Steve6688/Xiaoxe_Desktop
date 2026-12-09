@@ -223,6 +223,25 @@
     .card-desc { color: var(--text-2); font-size: 13.5px; line-height: 1.55; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .card-follow { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 7px 10px; font-size: 13px; line-height: 1.5; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
     .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .todo-groups { display: flex; flex-direction: column; gap: 12px; }
+    .todo-group { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
+    .todo-group-head {
+      width: 100%; display: flex; align-items: center; gap: 9px;
+      padding: 11px 14px; background: var(--surface-2); border: 0;
+      cursor: pointer; text-align: left; font: inherit; color: var(--text);
+    }
+    .todo-group-head:hover { background: var(--primary-soft); }
+    .todo-group-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+    .todo-group-dot.high { background: #f43f5e; }
+    .todo-group-dot.medium { background: #f59e0b; }
+    .todo-group-dot.low { background: #6366f1; }
+    .todo-group-dot.done { background: #10b981; }
+    .todo-group-name { font-weight: 700; font-size: 14px; }
+    .todo-group-arrow { margin-left: auto; color: var(--text-3); font-size: 12px; transition: transform 0.15s; }
+    .todo-group-arrow.open { transform: rotate(180deg); }
+    .todo-group-body { padding: 10px 12px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .todo-group-body .card { padding: 10px 12px; }
+    .todo-group-empty { color: var(--text-3); font-size: 13px; padding: 6px 2px; }
 
     .amount-pill {
       display: inline-flex; align-items: center; gap: 3px;
@@ -458,7 +477,7 @@
           <span class="nav-icon" style="background:#fef2f2;color:#f43f5e;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg>
           </span>
-          <span>每日紧急待办</span>
+          <span>待办</span>
         </span>
         <span class="badge" id="nav-badge-todos">0</span>
       </div>
@@ -592,7 +611,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-1620";
+    const CLIENT_VERSION = "20261209-1637";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -607,6 +626,7 @@
     let LAST_REFRESH_AT = "";
     let CURRENT_VIEW = "dashboard";
     let CUSTOMER_SUBTAB = "A"; // A, B, closed
+    const TODO_GROUPS_OPEN = { high: true, medium: true, low: true, done: false };
     let FEISHU_SUBTAB = "approvals"; // for mobile combined tab
 
     // Theme init
@@ -846,7 +866,7 @@
       if (!DATA) return;
       const titleMap = {
         dashboard: ["今日总览", `上次刷新：${LAST_REFRESH_AT || DATA.today} · iPhone / Mac 实时同步`],
-        todos: ["每日紧急待办", `待完成 ${DATA.summary.urgent_pending} 项 · 刷新于 ${LAST_REFRESH_AT}`],
+        todos: ["待办", `待完成 ${DATA.summary.urgent_pending} 项 · 刷新于 ${LAST_REFRESH_AT}`],
         after_sales: ["重点客户售后跟进", `跟进中/待处理 ${DATA.summary.after_sales_open} 项 · 刷新于 ${LAST_REFRESH_AT}`],
         customers: ["A / B 类客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed}`],
         approvals: ["飞书已发起待审批推送", `按飞书审批类别分类 · 最近推送：${formatDateTimeHM(DATA.sync_info.last_approval_sync)}`],
@@ -894,7 +914,7 @@
         ${dueHtml}
         <div class="kpi-grid">
           <div class="kpi-card" onclick="switchView('todos')">
-            <div class="kpi-label">${ICONS.todos}<span>今日紧急待办</span></div>
+            <div class="kpi-label">${ICONS.todos}<span>待办</span></div>
             <div class="kpi-val danger">${s.urgent_pending}</div>
           </div>
           <div class="kpi-card" onclick="switchView('approvals')">
@@ -924,35 +944,59 @@
     }
 
     function renderTodosPanel(compact = false) {
-      const items = compact ? DATA.todos.filter(x => !x.is_done).slice(0, 5) : DATA.todos;
+      const pending = DATA.todos.filter(x => !x.is_done);
+      const groups = [
+        { key: "high", label: "紧急", badge: "badge-danger", items: pending.filter(x => x.priority === "high") },
+        { key: "medium", label: "重要", badge: "badge-warning", items: pending.filter(x => x.priority === "medium") },
+        { key: "low", label: "普通", badge: "badge-primary", items: pending.filter(x => x.priority !== "high" && x.priority !== "medium") },
+        { key: "done", label: "已完成", badge: "badge-success", items: DATA.todos.filter(x => x.is_done) },
+      ];
+      const itemHtml = (t, showPriority = false) => `
+        <div class="card">
+          <div class="card-top">
+            <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;">
+              <input type="checkbox" ${t.is_done ? "checked" : ""} onchange="toggleTodo(${t.id}, this.checked)" style="margin-top:3px;width:17px;height:17px;" />
+              <div>
+                <div class="card-title ${t.is_done ? "done" : ""}">${esc(t.title)}</div>
+                <div class="card-meta">
+                  ${showPriority ? `<span class="badge ${t.priority === "high" ? "badge-danger" : t.priority === "medium" ? "badge-warning" : ""}">${t.priority === "high" ? "紧急" : t.priority === "medium" ? "重要" : "普通"}</span>` : ""}
+                  ${t.due_date ? `<span>📅 ${esc(t.due_date)}</span>` : ""}
+                </div>
+                ${t.note ? `<div class="card-desc">${esc(t.note)}</div>` : ""}
+              </div>
+            </label>
+            <button class="btn btn-ghost btn-sm" onclick="deleteTodo(${t.id})">删除</button>
+          </div>
+        </div>
+      `;
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">${ICONS.todos}<span>每日紧急待办</span> <span class="badge badge-danger">${DATA.summary.urgent_pending}</span></div>
+            <div class="panel-title">${ICONS.todos}<span>待办</span> <span class="badge badge-danger">${DATA.summary.urgent_pending}</span></div>
             <button class="btn btn-primary btn-sm" onclick="openTodoModal()">＋ 新增待办</button>
           </div>
-          ${items.length === 0 ? `<div class="empty">今日紧急待办已全部清空 🎉</div>` : `
-            <div class="list">
-              ${items.map(t => `
-                <div class="card">
-                  <div class="card-top">
-                    <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;">
-                      <input type="checkbox" ${t.is_done ? "checked" : ""} onchange="toggleTodo(${t.id}, this.checked)" style="margin-top:3px;width:17px;height:17px;" />
-                      <div>
-                        <div class="card-title ${t.is_done ? "done" : ""}">${esc(t.title)}</div>
-                        <div class="card-meta">
-                          <span class="badge ${t.priority === "high" ? "badge-danger" : t.priority === "medium" ? "badge-warning" : ""}">
-                            ${t.priority === "high" ? "紧急" : t.priority === "medium" ? "重要" : "普通"}
-                          </span>
-                          ${t.due_date ? `<span>📅 ${esc(t.due_date)}</span>` : ""}
-                        </div>
-                        ${t.note ? `<div class="card-desc">${esc(t.note)}</div>` : ""}
+          ${compact ? `
+            ${pending.length === 0 ? `<div class="empty">待办已全部清空 🎉</div>` : `<div class="list">${pending.slice(0, 5).map(t => itemHtml(t, true)).join("")}</div>`}
+          ` : `
+            <div class="todo-groups">
+              ${groups.map(g => {
+                const open = TODO_GROUPS_OPEN[g.key];
+                return `
+                  <div class="todo-group">
+                    <button class="todo-group-head" onclick="toggleTodoGroup('${g.key}')">
+                      <span class="todo-group-dot ${g.key}"></span>
+                      <span class="todo-group-name">${g.label}</span>
+                      <span class="badge ${g.badge}">${g.items.length}</span>
+                      <span class="todo-group-arrow ${open ? "open" : ""}">▾</span>
+                    </button>
+                    ${open ? `
+                      <div class="todo-group-body">
+                        ${g.items.length === 0 ? `<div class="todo-group-empty">暂无${g.label}待办</div>` : `<div class="list">${g.items.map(t => itemHtml(t)).join("")}</div>`}
                       </div>
-                    </label>
-                    <button class="btn btn-ghost btn-sm" onclick="deleteTodo(${t.id})">删除</button>
+                    ` : ""}
                   </div>
-                </div>
-              `).join("")}
+                `;
+              }).join("")}
             </div>
           `}
         </div>
@@ -1256,7 +1300,7 @@
     }
 
     function openTodoModal() {
-      openModal("新增每日紧急待办", `
+      openModal("新增待办", `
         <div class="form-group"><label>待办内容</label><input id="f-title" class="form-control" placeholder="例如：给星辰公寓王总发报价单（选填）" /></div>
         <div class="form-group"><label>优先级</label>
           <select id="f-priority" class="form-control"><option value="high">紧急</option><option value="medium">重要</option><option value="low">普通</option></select>
@@ -1308,7 +1352,7 @@
         <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" value="${val("phone")}" placeholder="137...（选填）" /></div>
         <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" value="${val("apartment_name")}" placeholder="例如：星辰国际公寓（选填）" /></div>
         <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品、预计成交时间等（选填）">${val("project_intro")}</textarea></div>
-        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="每行一条，开头写日期，例如：下周三，跟进采购（到期自动进每日紧急待办）">${val("follow_up")}</textarea></div>
+        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="每行一条，开头写日期，例如：下周三，跟进采购（到期自动进待办）">${val("follow_up")}</textarea></div>
       `, async () => {
         const body = {
           category: document.getElementById("f-cat").value,
@@ -1341,6 +1385,10 @@
       });
     }
 
+    function toggleTodoGroup(key) {
+      TODO_GROUPS_OPEN[key] = !TODO_GROUPS_OPEN[key];
+      renderCurrentView();
+    }
     async function toggleTodo(id, is_done) { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ is_done }) }); await loadDashboard(); }
     async function deleteTodo(id) { await api(`/api/todos/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
     async function setAfterSaleStatus(id, status) { await api(`/api/after-sales/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast("状态已更新"); await loadDashboard(); }
@@ -1351,7 +1399,7 @@
     async function deleteCustomer(id) { await api(`/api/customers/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
     async function toggleApprovalFollow(id, is_followed) { await api(`/api/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ is_followed }) }); showToast(is_followed ? "已标记催办" : "已取消标记"); await loadDashboard(); }
     async function togglePaymentStatus(id, status) { await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast(status === "paid" ? "已标记回款 ✅" : "已恢复待回款"); await loadDashboard(); }
-    async function promoteNote(id) { await api(`/api/tomorrow-notes/${id}/promote`, { method: "POST" }); showToast("已转入今日紧急待办 ⚡"); await loadDashboard(); }
+    async function promoteNote(id) { await api(`/api/tomorrow-notes/${id}/promote`, { method: "POST" }); showToast("已转入待办 ⚡"); await loadDashboard(); }
     async function deleteNote(id) { await api(`/api/tomorrow-notes/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
     async function saveWebhook() {
       const val = document.getElementById("feishu-webhook-input").value.trim();

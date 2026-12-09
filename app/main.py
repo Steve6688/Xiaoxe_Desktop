@@ -16,14 +16,14 @@ from app.follow_up import parse_follow_up
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-1620"
+APP_VERSION = "20261209-1637"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
     title="Mia的业务工作台 API (iPhone / Mac / WorkBuddy)",
     description=(
-        "Mia的个人业务工作台后端接口，支持每日紧急待办、重点客户售后跟进、A/B类客户管理与成交归档、"
+        "Mia的个人业务工作台后端接口，支持待办、重点客户售后跟进、A/B类客户管理与成交归档、"
         "明日反馈随手记，以及供 WorkBuddy / 开源飞书 MCP 定时推送的「飞书已发起待审批（按审批类别分类）」与「飞书待回款任务」Webhook。"
     ),
     version="1.1.0",
@@ -218,7 +218,7 @@ def verify_pin(body: AuthCheck):
     raise HTTPException(status_code=401, detail="PIN 码错误")
 
 
-# ==================== 客户待跟进事项 → 每日紧急待办 ====================
+# ==================== 客户待跟进事项 → 待办 ====================
 
 
 def refresh_follow_up_tasks(customer_id: int, follow_up_text: str):
@@ -242,7 +242,7 @@ def refresh_follow_up_tasks(customer_id: int, follow_up_text: str):
 
 
 def sync_due_follow_ups() -> int:
-    """把到期的客户待跟进事项转成每日紧急待办，每条只生成一次。"""
+    """把到期的客户待跟进事项转成待办，每条只生成一次。"""
     today = today_str()
     with db_cursor() as cur:
         due = cur.execute(
@@ -344,16 +344,16 @@ def get_dashboard():
     }
 
 
-# ==================== 1. 每日紧急待办 ====================
+# ==================== 1. 待办 ====================
 
 
-@app.get("/api/todos", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+@app.get("/api/todos", tags=["1.待办"], dependencies=[Depends(verify_auth)])
 def list_todos():
     with db_cursor() as cur:
         return [dict(r) for r in cur.execute("SELECT * FROM urgent_todos ORDER BY is_done ASC, id DESC").fetchall()]
 
 
-@app.post("/api/todos", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+@app.post("/api/todos", tags=["1.待办"], dependencies=[Depends(verify_auth)])
 def create_todo(body: TodoCreate):
     ts = now_iso()
     with db_cursor() as cur:
@@ -365,7 +365,7 @@ def create_todo(body: TodoCreate):
     return dict(row)
 
 
-@app.patch("/api/todos/{todo_id}", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+@app.patch("/api/todos/{todo_id}", tags=["1.待办"], dependencies=[Depends(verify_auth)])
 def update_todo(todo_id: int, body: TodoUpdate):
     fields = {}
     if body.title is not None:
@@ -390,7 +390,7 @@ def update_todo(todo_id: int, body: TodoUpdate):
     return dict(row)
 
 
-@app.delete("/api/todos/{todo_id}", tags=["1.每日紧急待办"], dependencies=[Depends(verify_auth)])
+@app.delete("/api/todos/{todo_id}", tags=["1.待办"], dependencies=[Depends(verify_auth)])
 def delete_todo(todo_id: int):
     with db_cursor() as cur:
         cur.execute("DELETE FROM urgent_todos WHERE id = ?", (todo_id,))
@@ -818,7 +818,7 @@ def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
 
 @app.post("/api/tomorrow-notes/{nid}/promote", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
 def promote_note_to_todo(nid: int):
-    """将明日反馈随手记一键转入「每日紧急待办」"""
+    """将明日反馈随手记一键转入「待办」"""
     ts = now_iso()
     with db_cursor() as cur:
         note = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
