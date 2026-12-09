@@ -157,8 +157,9 @@
     .nav-item:hover { background: var(--surface-2); color: var(--text); }
     .nav-item.active { background: var(--primary-soft); color: var(--primary); }
     .badge {
-      font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
       background: var(--surface-2); color: var(--text-2);
+      white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums;
     }
     .nav-item.active .badge { background: var(--primary); color: #fff; }
     .badge-danger { background: var(--danger-soft); color: var(--danger); }
@@ -191,7 +192,7 @@
     .kpi-card:hover { transform: translateY(-1px); border-color: var(--primary); }
     .kpi-card:active { transform: scale(0.98); }
     .kpi-label { font-size: 12px; color: var(--text-2); margin-bottom: 6px; display: flex; align-items: center; gap: 7px; font-weight: 500; }
-    .kpi-val { font-size: 24px; font-weight: 700; }
+    .kpi-val { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.4px; }
     .kpi-val.danger { color: var(--danger); }
     .kpi-val.warning { color: var(--warning); }
     .kpi-val.primary { color: var(--primary); }
@@ -216,10 +217,10 @@
     }
     .card:hover { border-color: var(--primary); }
     .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-    .card-title { font-weight: 600; font-size: 14px; }
+    .card-title { font-weight: 600; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
     .card-title.done { text-decoration: line-through; color: var(--text-3); }
-    .card-meta { color: var(--text-2); font-size: 12px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .card-desc { color: var(--text-2); font-size: 13px; margin-top: 6px; white-space: pre-wrap; }
+    .card-meta { color: var(--text-2); font-size: 12.5px; margin-top: 5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+    .card-desc { color: var(--text-2); font-size: 13.5px; line-height: 1.55; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 
     .amount-pill {
@@ -365,12 +366,35 @@
     }
 
     @media (max-width: 900px) {
+      html, body { font-size: 15px; -webkit-text-size-adjust: 100%; }
+      input, textarea, select, .form-control { font-size: 16px; }
       .sidebar { display: none; }
-      .main { padding: 14px 14px calc(130px + var(--safe-bottom)); }
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .main { padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(136px + var(--safe-bottom)); }
+      .topbar { margin-bottom: 14px; }
+      .topbar h2 { font-size: 22px; letter-spacing: -0.3px; }
+      .topbar-sub { font-size: 12.5px; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 14px; }
+      .kpi-card { padding: 14px; border-radius: 16px; }
+      .kpi-label { font-size: 13px; }
+      .kpi-val { font-size: 28px; }
+      .panel { padding: 14px; border-radius: 16px; margin-bottom: 14px; }
+      .panel-title { font-size: 15.5px; }
+      .card { padding: 13px; border-radius: 14px; }
+      .card-title { font-size: 15px; }
+      .card-desc { font-size: 14px; }
+      .btn-sm { padding: 7px 12px; font-size: 13px; min-height: 34px; border-radius: 10px; }
+      .sub-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+      .sub-tabs::-webkit-scrollbar { display: none; }
+      .sub-tab { white-space: nowrap; flex-shrink: 0; font-size: 13.5px; padding: 8px 14px; }
+      .modal-backdrop { align-items: flex-end; padding: 0; }
+      .modal {
+        max-width: 100%; border-radius: 22px 22px 0 0;
+        padding: 20px 18px calc(20px + var(--safe-bottom));
+        max-height: 88vh;
+      }
       .dash-grid { grid-template-columns: 1fr; }
       .mobile-nav { display: grid; }
-      .fab { bottom: calc(96px + var(--safe-bottom)); right: 16px; }
+      .fab { bottom: calc(96px + var(--safe-bottom)); right: 16px; padding: 12px 18px; font-size: 14.5px; }
     }
   </style>
 </head>
@@ -542,7 +566,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-0912";
+    const CLIENT_VERSION = "20261209-0932";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
