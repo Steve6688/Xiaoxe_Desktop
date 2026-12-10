@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: purple; icon-glyph: briefcase;
-// Mia的业务工作台 — iPhone 桌面小组件 (专为大号卡片满屏待办优化，兼容小/中/大号 & 深浅色)
+// Mia的业务工作台 — iPhone 桌面小组件 (按三个优先级分类 + 点击勾选完成)
 
 const API_URL = "https://sales-workbench-kosn.onrender.com/api/widget";
 const APP_URL = "https://sales-workbench-kosn.onrender.com/";
@@ -21,7 +21,7 @@ async function fetchData() {
     return {
       title: "Mia的业务工作台",
       counts: { urgent: "-", approvals: "-", payments: "-", customers_a: "-" },
-      top_todos: ["暂时无法连接，点击打开工作台"],
+      top_todos: [],
       top_todo_items: [],
     };
   }
@@ -101,61 +101,75 @@ function makeWidget(data) {
 
     w.addSpacer(8);
 
-    // 列表小标题
-    const sec = w.addStack();
-    sec.centerAlignContent();
-    const secTitle = sec.addText("待办清单");
-    secTitle.font = Font.boldSystemFont(11);
-    secTitle.textColor = textSub;
-    sec.addSpacer();
-    const totalPending = c.urgent ?? 0;
-    const secCount = sec.addText(`共 ${totalPending} 项`);
-    secCount.font = Font.mediumSystemFont(10);
-    secCount.textColor = textSub;
-
-    w.addSpacer(5);
-
-    // 数字下方仅显示待办清单（大号最多显示 10 条，中号最多 3 条）
-    const maxLines = isLarge ? 10 : 3;
     const rawItems = (data.top_todo_items && data.top_todo_items.length)
       ? data.top_todo_items
-      : (data.top_todos || []).map(t => ({ title: t, priority: "high" }));
-    const todos = rawItems.slice(0, maxLines);
+      : (data.top_todos || []).map((t, idx) => ({ id: null, title: t, priority: "high" }));
 
-    if (todos.length === 0) {
+    if (rawItems.length === 0) {
       const empty = w.addText("今日待办已全部清空 🎉");
       empty.font = Font.mediumSystemFont(12);
       empty.textColor = textSub;
     } else {
-      const pColor = { high: "#f43f5e", medium: "#f59e0b", low: "#6366f1" };
-      for (let i = 0; i < todos.length; i++) {
-        const item = todos[i];
-        const line = w.addStack();
-        line.centerAlignContent();
-        line.spacing = 6;
-        if (isLarge) {
-          line.backgroundColor = rowBg;
-          line.cornerRadius = 8;
-          line.setPadding(4, 8, 4, 8);
-        }
-        const dot = line.addText("●");
-        dot.font = Font.systemFont(8);
-        dot.textColor = new Color(pColor[item.priority] || "#f43f5e");
+      const groups = [
+        { key: "high", label: "紧急", color: "#f43f5e" },
+        { key: "medium", label: "重要", color: "#f59e0b" },
+        { key: "low", label: "普通", color: "#6366f1" },
+      ];
+      let remaining = isLarge ? 9 : 3;
 
-        const txt = line.addText(item.title || "");
-        txt.font = Font.mediumSystemFont(isLarge ? 12 : 11.5);
-        txt.textColor = textPrimary;
-        txt.lineLimit = 1;
-        line.addSpacer();
+      for (const g of groups) {
+        if (remaining <= 0) break;
+        const list = rawItems.filter(x => (x.priority || "high") === g.key);
+        if (list.length === 0) continue;
 
-        if (i < todos.length - 1) {
-          w.addSpacer(isLarge ? 4 : 3);
+        // 优先级分组标题
+        const gh = w.addStack();
+        gh.centerAlignContent();
+        gh.spacing = 4;
+        const gDot = gh.addText("●");
+        gDot.font = Font.systemFont(8);
+        gDot.textColor = new Color(g.color);
+        const gTitle = gh.addText(`${g.label} (${list.length})`);
+        gTitle.font = Font.boldSystemFont(10.5);
+        gTitle.textColor = new Color(g.color);
+        gh.addSpacer();
+        w.addSpacer(3);
+
+        for (const item of list) {
+          if (remaining <= 0) break;
+          const line = w.addStack();
+          line.centerAlignContent();
+          line.spacing = 6;
+          if (item.id) {
+            line.url = `${APP_URL}api/widget/complete/${item.id}`;
+          }
+          if (isLarge) {
+            line.backgroundColor = rowBg;
+            line.cornerRadius = 8;
+            line.setPadding(4, 8, 4, 8);
+          }
+
+          // 勾选框图标
+          const sym = SFSymbol.named("square");
+          sym.applyFont(Font.mediumSystemFont(12));
+          const chk = line.addImage(sym.image);
+          chk.imageSize = new Size(13, 13);
+          chk.tintColor = new Color(g.color);
+
+          const txt = line.addText(item.title || "");
+          txt.font = Font.mediumSystemFont(isLarge ? 12 : 11.5);
+          txt.textColor = textPrimary;
+          txt.lineLimit = 1;
+          line.addSpacer();
+
+          w.addSpacer(3);
+          remaining--;
         }
+        w.addSpacer(3);
       }
     }
   }
 
-  // 底部弹性占位，确保所有内容从顶部紧密排列，不再上下留大片空白
   w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 10 * 60 * 1000);
   return w;
