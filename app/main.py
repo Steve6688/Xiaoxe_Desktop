@@ -7,6 +7,7 @@ from typing import List, Optional, Union
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -17,7 +18,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261210-2145"
+APP_VERSION = "20261210-2216"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -30,6 +31,7 @@ app = FastAPI(
     version="1.1.0",
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

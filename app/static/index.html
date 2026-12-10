@@ -522,7 +522,7 @@
   <!-- Login Screen -->
   <div id="login-screen" style="display:none;">
     <div class="login-card">
-      <video class="login-avatar" src="/static/avatar.mp4" poster="/static/icon.png" autoplay loop muted playsinline></video>
+      <video class="login-avatar" src="/static/avatar.mp4" poster="/static/icon.png" preload="none" autoplay loop muted playsinline></video>
       <h1>Mia的业务工作台</h1>
       <p>输入访问 PIN 码（默认 8888）</p>
       <input id="pin-input" class="pin-input" type="password" inputmode="numeric" placeholder="••••" value="8888" />
@@ -536,7 +536,7 @@
     <!-- Mac Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <video class="brand-avatar" src="/static/avatar.mp4" poster="/static/icon.png" autoplay loop muted playsinline></video>
+        <video class="brand-avatar" src="/static/avatar.mp4" poster="/static/icon.png" preload="none" autoplay loop muted playsinline></video>
         <span>Mia的业务工作台</span>
       </div>
       <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
@@ -694,7 +694,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261210-2145";
+    const CLIENT_VERSION = "20261210-2216";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -835,6 +835,10 @@
           return;
         }
         LAST_REFRESH_AT = formatDateTimeHM(new Date());
+        try {
+          localStorage.setItem("wb_cache_data", JSON.stringify(DATA));
+          localStorage.setItem("wb_cache_at", LAST_REFRESH_AT);
+        } catch {}
         updateBadges();
         renderCurrentView();
         if (withToast) showToast("已同步最新数据");
@@ -1831,9 +1835,18 @@
       showToast("飞书机器人配置已保存"); await loadDashboard();
     }
 
-    // Boot (免密直接进入 + 自动刷新)
+    // Boot (免密直接进入 + 本地缓存秒开 + 自动刷新)
     (async function init() {
       showApp();
+      try {
+        const cached = localStorage.getItem("wb_cache_data");
+        if (cached) {
+          DATA = JSON.parse(cached);
+          LAST_REFRESH_AT = localStorage.getItem("wb_cache_at") || "";
+          updateBadges();
+          renderCurrentView();
+        }
+      } catch {}
       await loadDashboard();
 
       // 每 30 秒静默自动刷新（弹窗打开或后台时跳过）
