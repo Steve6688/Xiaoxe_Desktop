@@ -585,7 +585,7 @@
           <span class="nav-icon" style="background:#f5f3ff;color:#8b5cf6;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg>
           </span>
-          <span>明日反馈随手记</span>
+          <span>待办速记</span>
         </span>
         <span class="badge" id="nav-badge-notes">0</span>
       </div>
@@ -635,7 +635,7 @@
   </div>
 
   <!-- Floating Quick Note Button -->
-  <button class="fab" id="fab-note" style="display:none;" onclick="openNoteModal()">＋ 明日速记</button>
+  <button class="fab" id="fab-note" style="display:none;" onclick="openNoteModal()">＋ 待办速记</button>
 
   <!-- iPhone Bottom Tab Bar -->
   <nav class="mobile-nav" id="mobile-nav" style="display:none;">
@@ -663,7 +663,7 @@
     <div class="mobile-tab" data-view="notes" onclick="switchView('notes')">
       <span class="mobile-tab-icon" style="background:rgba(139,92,246,0.16);color:#8b5cf6;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg>
-      </span><span>随手记</span>
+      </span><span>速记</span>
     </div>
   </nav>
 
@@ -682,7 +682,7 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261209-2345";
+    const CLIENT_VERSION = "20261210-2140";
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -949,7 +949,7 @@
         approvals: ["飞书已发起待审批推送", `按飞书审批类别分类 · 最近推送：${formatDateTimeHM(DATA.sync_info.last_approval_sync)}`],
         payments: ["待回款客户任务（按客户聚合）", `最近推送：${formatDateTimeHM(DATA.sync_info.last_payment_sync)}`],
         reports: ["数据报表台账", "未成交客户预计成交金额 · 已成交客户预计回款金额"],
-        notes: ["明日反馈问题随手记", "到次日自动置顶提醒，可一键转入待办"],
+        notes: ["待办速记", "随手记下待办，可一键转入待办"],
         settings: ["系统设置", "飞书推送配置与接口说明"],
       };
       const [t, sub] = titleMap[CURRENT_VIEW] || ["工作台", ""];
@@ -975,13 +975,13 @@
       const s = DATA.summary;
       const dueHtml = DATA.due_notes.length
         ? `<div class="due-banner">
-            <div class="due-banner-title">⏰ 今日到期反馈随手记（${DATA.due_notes.length} 条）</div>
+            <div class="due-banner-title">⏰ 今日到期待办速记（${DATA.due_notes.length} 条）</div>
             <div class="list">
               ${DATA.due_notes.map(n => `
                 <div class="card" style="background:var(--surface)">
                   <div class="card-top">
                     <div class="card-title">${esc(n.content)}</div>
-                    <button class="btn btn-primary btn-sm" onclick="promoteNote(${n.id})">转入紧急待办</button>
+                    <button class="btn btn-primary btn-sm" onclick="promoteNote(${n.id})">转入待办</button>
                   </div>
                 </div>
               `).join("")}
@@ -1302,10 +1302,10 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">${ICONS.notes}<span>明日反馈问题随手记</span></div>
+            <div class="panel-title">${ICONS.notes}<span>待办速记</span></div>
             <button class="btn btn-primary btn-sm" onclick="openNoteModal()">＋ 记一条</button>
           </div>
-          ${DATA.tomorrow_notes.length === 0 ? `<div class="empty">暂无随手记，点击右下角「＋ 明日速记」随时记录</div>` : `
+          ${DATA.tomorrow_notes.length === 0 ? `<div class="empty">暂无速记，点击右下角「＋ 待办速记」随时记录</div>` : `
             <div class="list">
               ${DATA.tomorrow_notes.map(n => {
                 const isDue = !n.is_done && !n.is_promoted && n.target_date <= DATA.today;
@@ -1314,11 +1314,11 @@
                     <div class="card-top">
                       <div class="card-title ${n.is_done ? "done" : ""}">${esc(n.content)}</div>
                       <span class="badge ${isDue ? "badge-warning" : n.is_promoted ? "badge-success" : ""}">
-                        ${n.is_promoted ? "已转紧急待办" : isDue ? "今日到期" : "📅 " + esc(n.target_date)}
+                        ${n.is_promoted ? "已转待办" : isDue ? "今日到期" : "📅 " + esc(n.target_date)}
                       </span>
                     </div>
                     <div class="card-actions">
-                      ${!n.is_promoted && !n.is_done ? `<button class="btn btn-primary btn-sm" onclick="promoteNote(${n.id})">⚡ 一键转入紧急待办</button>` : ""}
+                      ${!n.is_promoted && !n.is_done ? `<button class="btn btn-primary btn-sm" onclick="promoteNote(${n.id})">⚡ 一键转入待办</button>` : ""}
                       <button class="btn btn-ghost btn-sm" onclick="deleteNote(${n.id})">删除</button>
                     </div>
                   </div>
@@ -1738,14 +1738,15 @@
     }
 
     function openNoteModal() {
-      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-      openModal("明日反馈问题随手记", `
-        <div class="form-group"><label>提醒日期</label><input id="f-date" type="date" class="form-control" value="${tomorrow}" /></div>
-        <div class="form-group"><label>随手记内容</label><textarea id="f-content" class="form-control" placeholder="记录明天需要反馈或处理的问题（选填）..."></textarea></div>
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      openModal("待办速记", `
+        <div class="form-group"><label>提醒日期</label><input id="f-date" type="date" class="form-control" value="${today}" /></div>
+        <div class="form-group"><label>速记内容</label><textarea id="f-content" class="form-control" placeholder="随手记下要做的事（选填）..."></textarea></div>
       `, async () => {
         const content = document.getElementById("f-content").value.trim();
         await api("/api/tomorrow-notes", { method: "POST", body: JSON.stringify({ content, target_date: document.getElementById("f-date").value }) });
-        closeModal(); showToast("已保存随手记"); await loadDashboard();
+        closeModal(); showToast("已保存速记"); await loadDashboard();
       });
     }
 

@@ -1,6 +1,6 @@
 import os
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -17,7 +17,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261209-2345"
+APP_VERSION = "20261210-2140"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -25,7 +25,7 @@ app = FastAPI(
     title="Mia的业务工作台 API (iPhone / Mac / WorkBuddy)",
     description=(
         "Mia的个人业务工作台后端接口，支持待办、重点客户售后跟进、A/B类客户管理与成交归档、"
-        "明日反馈随手记，以及供 WorkBuddy / 开源飞书 MCP 定时推送的「飞书已发起待审批（按审批类别分类）」与「飞书待回款任务」Webhook。"
+        "待办速记，以及供 WorkBuddy / 开源飞书 MCP 定时推送的「飞书已发起待审批（按审批类别分类）」与「飞书待回款任务」Webhook。"
     ),
     version="1.1.0",
 )
@@ -52,10 +52,6 @@ def now_iso() -> str:
 
 def today_str() -> str:
     return datetime.now().strftime("%Y-%m-%d")
-
-
-def tomorrow_str() -> str:
-    return (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
 
 
 def verify_auth(
@@ -198,8 +194,8 @@ class PaymentTaskUpdate(BaseModel):
 
 
 class TomorrowNoteCreate(BaseModel):
-    content: str = Field("", description="明日反馈问题随手记内容")
-    target_date: Optional[str] = Field(None, description="提醒日期 YYYY-MM-DD，默认明天")
+    content: str = Field("", description="待办速记内容")
+    target_date: Optional[str] = Field(None, description="提醒日期 YYYY-MM-DD，默认今天")
 
 
 class TomorrowNoteUpdate(BaseModel):
@@ -851,19 +847,19 @@ def get_payment_report(
     return payment_report(view=view, year=year, month=month)
 
 
-# ==================== 7. 明日反馈问题随手记 ====================
+# ==================== 7. 待办速记 ====================
 
 
-@app.get("/api/tomorrow-notes", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+@app.get("/api/tomorrow-notes", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def list_tomorrow_notes():
     with db_cursor() as cur:
         return [dict(r) for r in cur.execute("SELECT * FROM tomorrow_notes ORDER BY is_done ASC, target_date ASC, id DESC").fetchall()]
 
 
-@app.post("/api/tomorrow-notes", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+@app.post("/api/tomorrow-notes", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def create_tomorrow_note(body: TomorrowNoteCreate):
     ts = now_iso()
-    target = body.target_date or tomorrow_str()
+    target = body.target_date or today_str()
     with db_cursor() as cur:
         cur.execute(
             "INSERT INTO tomorrow_notes (content, target_date, is_promoted, is_done, created_at) VALUES (?, ?, 0, 0, ?)",
@@ -873,7 +869,7 @@ def create_tomorrow_note(body: TomorrowNoteCreate):
     return dict(row)
 
 
-@app.patch("/api/tomorrow-notes/{nid}", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+@app.patch("/api/tomorrow-notes/{nid}", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
     fields = {}
     if body.content is not None:
@@ -889,21 +885,21 @@ def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
         cur.execute(f"UPDATE tomorrow_notes SET {sets} WHERE id = ?", (*fields.values(), nid))
         row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="随手记不存在")
+        raise HTTPException(status_code=404, detail="速记不存在")
     return dict(row)
 
 
-@app.post("/api/tomorrow-notes/{nid}/promote", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+@app.post("/api/tomorrow-notes/{nid}/promote", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def promote_note_to_todo(nid: int):
-    """将明日反馈随手记一键转入「待办」"""
+    """将待办速记一键转入「待办」"""
     ts = now_iso()
     with db_cursor() as cur:
         note = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
         if not note:
-            raise HTTPException(status_code=404, detail="随手记不存在")
+            raise HTTPException(status_code=404, detail="速记不存在")
         cur.execute(
             "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, 'high', 0, ?, ?, ?, ?)",
-            (note["content"], today_str(), f"来自随手记（原定 {note['target_date']}）", ts, ts),
+            (note["content"], today_str(), f"来自待办速记（原定 {note['target_date']}）", ts, ts),
         )
         todo_id = cur.lastrowid
         cur.execute("UPDATE tomorrow_notes SET is_promoted = 1, is_done = 1 WHERE id = ?", (nid,))
@@ -911,7 +907,7 @@ def promote_note_to_todo(nid: int):
     return {"ok": True, "todo": dict(todo)}
 
 
-@app.delete("/api/tomorrow-notes/{nid}", tags=["7.明日反馈随手记"], dependencies=[Depends(verify_auth)])
+@app.delete("/api/tomorrow-notes/{nid}", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def delete_tomorrow_note(nid: int):
     with db_cursor() as cur:
         cur.execute("DELETE FROM tomorrow_notes WHERE id = ?", (nid,))
