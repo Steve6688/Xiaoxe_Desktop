@@ -222,7 +222,7 @@ def get_widget_data():
     """专为 iPhone Scriptable 桌面小组件提供的超轻量数据接口"""
     today = today_str()
     with db_cursor() as cur:
-        todos = [dict(r) for r in cur.execute("SELECT title, priority FROM urgent_todos WHERE is_done=0 ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC LIMIT 6").fetchall()]
+        todos = [dict(r) for r in cur.execute("SELECT title, priority FROM urgent_todos WHERE is_done=0 ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC LIMIT 15").fetchall()]
         urgent_cnt = cur.execute("SELECT COUNT(*) AS c FROM urgent_todos WHERE is_done=0").fetchone()["c"]
         after_cnt = cur.execute("SELECT COUNT(*) AS c FROM after_sales WHERE status != 'resolved'").fetchone()["c"]
         cust_a_cnt = cur.execute("SELECT COUNT(*) AS c FROM customers WHERE category='A' AND is_closed=0").fetchone()["c"]
@@ -242,7 +242,8 @@ def get_widget_data():
             "after_sales": after_cnt,
             "due_notes": due_cnt,
         },
-        "top_todos": [t["title"] for t in todos[:6]],
+        "top_todos": [t["title"] for t in todos[:15]],
+        "top_todo_items": [{"title": t["title"], "priority": t["priority"]} for t in todos[:15]],
         "top_approvals": top_approvals[:2],
         "top_payments": top_payments[:2],
         "url": "https://sales-workbench-kosn.onrender.com/",

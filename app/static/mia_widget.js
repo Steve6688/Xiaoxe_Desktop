@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: purple; icon-glyph: briefcase;
-// Mia的业务工作台 — iPhone 桌面小组件 (支持 小号 / 中号 / 大号 & 深浅色自适应)
+// Mia的业务工作台 — iPhone 桌面小组件 (专为大号卡片满屏待办优化，兼容小/中/大号 & 深浅色)
 
 const API_URL = "https://sales-workbench-kosn.onrender.com/api/widget";
 const APP_URL = "https://sales-workbench-kosn.onrender.com/";
@@ -20,19 +20,19 @@ async function fetchData() {
     }
     return {
       title: "Mia的业务工作台",
-      counts: { urgent: "-", approvals: "-", payments: "-", customers_a: "-", after_sales: "-" },
+      counts: { urgent: "-", approvals: "-", payments: "-", customers_a: "-" },
       top_todos: ["暂时无法连接，点击打开工作台"],
-      top_approvals: [],
-      top_payments: [],
+      top_todo_items: [],
     };
   }
 }
 
 function makeWidget(data) {
-  const family = config.widgetFamily || "medium";
+  const family = config.widgetFamily || "large";
+  const isLarge = family === "large";
   const w = new ListWidget();
   w.url = APP_URL;
-  w.setPadding(14, 15, 14, 15);
+  w.setPadding(12, 14, 12, 14);
 
   const bgTop = Color.dynamic(new Color("#f8faff"), new Color("#0f172a"));
   const bgBot = Color.dynamic(new Color("#eef2ff"), new Color("#1e1b4b"));
@@ -44,6 +44,7 @@ function makeWidget(data) {
   const textPrimary = Color.dynamic(new Color("#0f172a"), new Color("#f8fafc"));
   const textSub = Color.dynamic(new Color("#64748b"), new Color("#94a3b8"));
   const cardBg = Color.dynamic(new Color("#ffffff", 0.86), new Color("#1e293b", 0.78));
+  const rowBg = Color.dynamic(new Color("#ffffff", 0.68), new Color("#1e293b", 0.56));
 
   // Header
   const header = w.addStack();
@@ -60,7 +61,7 @@ function makeWidget(data) {
   timeTxt.font = Font.mediumMonospacedSystemFont(11);
   timeTxt.textColor = textSub;
 
-  w.addSpacer(10);
+  w.addSpacer(8);
 
   const c = data.counts || {};
   function addStatTile(parent, label, val, colorHex) {
@@ -68,9 +69,9 @@ function makeWidget(data) {
     box.layoutVertically();
     box.backgroundColor = cardBg;
     box.cornerRadius = 11;
-    box.setPadding(7, 9, 7, 9);
+    box.setPadding(6, 8, 6, 8);
     const v = box.addText(String(val ?? 0));
-    v.font = Font.boldRoundedSystemFont(family === "small" ? 18 : 20);
+    v.font = Font.boldRoundedSystemFont(family === "small" ? 18 : 19);
     v.textColor = new Color(colorHex);
     const l = box.addText(label);
     l.font = Font.mediumSystemFont(10);
@@ -90,40 +91,72 @@ function makeWidget(data) {
     addStatTile(r2, "待回款", c.payments, "#6366f1");
     addStatTile(r2, "A类客", c.customers_a, "#10b981");
   } else {
-    // Medium & Large: 4-column KPI bar
+    // 顶部 4 列紧凑核心数字
     const row = w.addStack();
-    row.spacing = 8;
+    row.spacing = 7;
     addStatTile(row, "紧急待办", c.urgent, "#f43f5e");
     addStatTile(row, "飞书审批", c.approvals, "#f59e0b");
     addStatTile(row, "待回款", c.payments, "#6366f1");
     addStatTile(row, "A类客户", c.customers_a, "#10b981");
 
-    w.addSpacer(9);
+    w.addSpacer(8);
 
-    // 数字下方仅显示待办清单
-    const maxLines = family === "large" ? 6 : 3;
-    const todos = (data.top_todos || []).slice(0, maxLines);
+    // 列表小标题
+    const sec = w.addStack();
+    sec.centerAlignContent();
+    const secTitle = sec.addText("待办清单");
+    secTitle.font = Font.boldSystemFont(11);
+    secTitle.textColor = textSub;
+    sec.addSpacer();
+    const totalPending = c.urgent ?? 0;
+    const secCount = sec.addText(`共 ${totalPending} 项`);
+    secCount.font = Font.mediumSystemFont(10);
+    secCount.textColor = textSub;
+
+    w.addSpacer(5);
+
+    // 数字下方仅显示待办清单（大号最多显示 10 条，中号最多 3 条）
+    const maxLines = isLarge ? 10 : 3;
+    const rawItems = (data.top_todo_items && data.top_todo_items.length)
+      ? data.top_todo_items
+      : (data.top_todos || []).map(t => ({ title: t, priority: "high" }));
+    const todos = rawItems.slice(0, maxLines);
+
     if (todos.length === 0) {
       const empty = w.addText("今日待办已全部清空 🎉");
       empty.font = Font.mediumSystemFont(12);
       empty.textColor = textSub;
     } else {
-      for (const title of todos) {
+      const pColor = { high: "#f43f5e", medium: "#f59e0b", low: "#6366f1" };
+      for (let i = 0; i < todos.length; i++) {
+        const item = todos[i];
         const line = w.addStack();
         line.centerAlignContent();
         line.spacing = 6;
-        const dot = line.addText("•");
-        dot.font = Font.boldSystemFont(13);
-        dot.textColor = new Color("#f43f5e");
-        const txt = line.addText(title);
-        txt.font = Font.mediumSystemFont(12);
+        if (isLarge) {
+          line.backgroundColor = rowBg;
+          line.cornerRadius = 8;
+          line.setPadding(4, 8, 4, 8);
+        }
+        const dot = line.addText("●");
+        dot.font = Font.systemFont(8);
+        dot.textColor = new Color(pColor[item.priority] || "#f43f5e");
+
+        const txt = line.addText(item.title || "");
+        txt.font = Font.mediumSystemFont(isLarge ? 12 : 11.5);
         txt.textColor = textPrimary;
         txt.lineLimit = 1;
-        w.addSpacer(4);
+        line.addSpacer();
+
+        if (i < todos.length - 1) {
+          w.addSpacer(isLarge ? 4 : 3);
+        }
       }
     }
   }
 
+  // 底部弹性占位，确保所有内容从顶部紧密排列，不再上下留大片空白
+  w.addSpacer();
   w.refreshAfterDate = new Date(Date.now() + 10 * 60 * 1000);
   return w;
 }
@@ -133,6 +166,6 @@ const widget = makeWidget(data);
 if (config.runsInWidget) {
   Script.setWidget(widget);
 } else {
-  await widget.presentMedium();
+  await widget.presentLarge();
 }
 Script.complete();
