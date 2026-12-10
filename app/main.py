@@ -18,7 +18,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261210-2216"
+APP_VERSION = "20261210-2352"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -215,6 +215,38 @@ class SettingsUpdate(BaseModel):
 
 
 # ==================== Auth & Health ====================
+
+
+@app.get("/api/widget", tags=["系统"])
+def get_widget_data():
+    """专为 iPhone Scriptable 桌面小组件提供的超轻量数据接口"""
+    today = today_str()
+    with db_cursor() as cur:
+        todos = [dict(r) for r in cur.execute("SELECT title, priority FROM urgent_todos WHERE is_done=0 ORDER BY CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC LIMIT 5").fetchall()]
+        urgent_cnt = cur.execute("SELECT COUNT(*) AS c FROM urgent_todos WHERE is_done=0").fetchone()["c"]
+        after_cnt = cur.execute("SELECT COUNT(*) AS c FROM after_sales WHERE status != 'resolved'").fetchone()["c"]
+        cust_a_cnt = cur.execute("SELECT COUNT(*) AS c FROM customers WHERE category='A' AND is_closed=0").fetchone()["c"]
+        appr_cnt = cur.execute("SELECT COUNT(*) AS c FROM approvals WHERE status='pending'").fetchone()["c"]
+        pay_cnt = cur.execute("SELECT COUNT(*) AS c FROM payment_tasks WHERE status='pending'").fetchone()["c"]
+        due_cnt = cur.execute("SELECT COUNT(*) AS c FROM tomorrow_notes WHERE is_done=0 AND is_promoted=0 AND target_date <= ?", (today,)).fetchone()["c"]
+        top_payments = [dict(r) for r in cur.execute("SELECT customer_name, task_title, amount FROM payment_tasks WHERE status='pending' ORDER BY due_date ASC, id DESC LIMIT 3").fetchall()]
+        top_approvals = [dict(r) for r in cur.execute("SELECT title, approval_type FROM approvals WHERE status='pending' ORDER BY submitted_at DESC, id DESC LIMIT 3").fetchall()]
+    return {
+        "title": "Mia的业务工作台",
+        "today": today,
+        "counts": {
+            "urgent": urgent_cnt,
+            "approvals": appr_cnt,
+            "payments": pay_cnt,
+            "customers_a": cust_a_cnt,
+            "after_sales": after_cnt,
+            "due_notes": due_cnt,
+        },
+        "top_todos": [t["title"] for t in todos[:3]],
+        "top_approvals": top_approvals[:2],
+        "top_payments": top_payments[:2],
+        "url": "https://sales-workbench-kosn.onrender.com/",
+    }
 
 
 @app.get("/api/health", tags=["系统"])
