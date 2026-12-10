@@ -17,7 +17,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261210-2140"
+APP_VERSION = "20261210-2145"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -194,13 +194,17 @@ class PaymentTaskUpdate(BaseModel):
 
 
 class TomorrowNoteCreate(BaseModel):
-    content: str = Field("", description="待办速记内容")
+    content: str = Field("", description="待办内容")
     target_date: Optional[str] = Field(None, description="提醒日期 YYYY-MM-DD，默认今天")
+    priority: str = Field("high", description="优先级: high / medium / low")
+    note: str = Field("", description="备注")
 
 
 class TomorrowNoteUpdate(BaseModel):
     content: Optional[str] = None
     target_date: Optional[str] = None
+    priority: Optional[str] = None
+    note: Optional[str] = None
     is_done: Optional[bool] = None
 
 
@@ -862,8 +866,8 @@ def create_tomorrow_note(body: TomorrowNoteCreate):
     target = body.target_date or today_str()
     with db_cursor() as cur:
         cur.execute(
-            "INSERT INTO tomorrow_notes (content, target_date, is_promoted, is_done, created_at) VALUES (?, ?, 0, 0, ?)",
-            (body.content.strip(), target, ts),
+            "INSERT INTO tomorrow_notes (content, target_date, priority, note, is_promoted, is_done, created_at) VALUES (?, ?, ?, ?, 0, 0, ?)",
+            (body.content.strip(), target, body.priority, body.note.strip(), ts),
         )
         row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(row)
@@ -876,6 +880,10 @@ def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
         fields["content"] = body.content.strip()
     if body.target_date is not None:
         fields["target_date"] = body.target_date
+    if body.priority is not None:
+        fields["priority"] = body.priority
+    if body.note is not None:
+        fields["note"] = body.note.strip()
     if body.is_done is not None:
         fields["is_done"] = 1 if body.is_done else 0
     if not fields:
@@ -897,9 +905,11 @@ def promote_note_to_todo(nid: int):
         note = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
         if not note:
             raise HTTPException(status_code=404, detail="速记不存在")
+        source = f"来自待办速记（原定 {note['target_date']}）"
+        note_text = "\n".join(x for x in [(note.get("note") or "").strip(), source] if x)
         cur.execute(
-            "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, 'high', 0, ?, ?, ?, ?)",
-            (note["content"], today_str(), f"来自待办速记（原定 {note['target_date']}）", ts, ts),
+            "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?, ?)",
+            (note["content"], note.get("priority") or "high", today_str(), note_text, ts, ts),
         )
         todo_id = cur.lastrowid
         cur.execute("UPDATE tomorrow_notes SET is_promoted = 1, is_done = 1 WHERE id = ?", (nid,))
