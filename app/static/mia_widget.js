@@ -100,32 +100,22 @@ function makeWidget(data) {
 
     w.addSpacer(9);
 
-    // Live highlights
-    const lines = [];
-    for (const t of (data.top_todos || []).slice(0, family === "large" ? 3 : 1)) {
-      lines.push({ tag: "待办", color: "#f43f5e", text: t });
-    }
-    for (const a of (data.top_approvals || []).slice(0, family === "large" ? 2 : 1)) {
-      lines.push({ tag: "审批", color: "#f59e0b", text: a.title });
-    }
-    for (const p of (data.top_payments || []).slice(0, family === "large" ? 2 : 1)) {
-      lines.push({ tag: "回款", color: "#6366f1", text: `${p.customer_name} ${p.amount || ""}`.trim() });
-    }
-
-    const maxLines = family === "large" ? 6 : 2;
-    if (lines.length === 0) {
-      const empty = w.addText("今日事项已清空，状态很棒 🎉");
+    // 数字下方仅显示待办清单
+    const maxLines = family === "large" ? 6 : 3;
+    const todos = (data.top_todos || []).slice(0, maxLines);
+    if (todos.length === 0) {
+      const empty = w.addText("今日待办已全部清空 🎉");
       empty.font = Font.mediumSystemFont(12);
       empty.textColor = textSub;
     } else {
-      for (const item of lines.slice(0, maxLines)) {
+      for (const title of todos) {
         const line = w.addStack();
         line.centerAlignContent();
         line.spacing = 6;
-        const badge = line.addText(item.tag);
-        badge.font = Font.boldSystemFont(10);
-        badge.textColor = new Color(item.color);
-        const txt = line.addText(item.text);
+        const dot = line.addText("•");
+        dot.font = Font.boldSystemFont(13);
+        dot.textColor = new Color("#f43f5e");
+        const txt = line.addText(title);
         txt.font = Font.mediumSystemFont(12);
         txt.textColor = textPrimary;
         txt.lineLimit = 1;
