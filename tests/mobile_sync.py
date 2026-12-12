@@ -60,8 +60,28 @@ def test_upgrade(browser):
             old = page.evaluate("PAGE_SHELL")
             page.evaluate("switchView('customers'); openCustomerModal('B')")
             page.locator("#f-name").fill("unsaved")
+            # Second profile simulates a suspended app with a stuck dashboard read.
+            background = browser.new_page(viewport={"width":390,"height":844}, is_mobile=True, has_touch=True)
+            background.set_default_timeout(12000)
+            background.goto(url)
+            background.wait_for_function("navigator.serviceWorker.controller && lastSuccess")
+            background.evaluate("switchView('todos')")
+            background.route("**/api/dashboard", lambda route: None, times=1)
+            with background.expect_request("**/api/dashboard"):
+                background.evaluate("void loadDashboard()")
+            background.evaluate("window.dispatchEvent(new Event('pagehide'))")
         with local_server(port=urlparse(url).port):
-            page.evaluate("loadDashboard(true)")
+            background.evaluate("window.dispatchEvent(new Event('focus'))")
+            background.wait_for_function("old => PAGE_SHELL !== old && lastSuccess > 0", arg=old)
+            assert background.evaluate("CURRENT_VIEW") == "todos"
+            assert background.url == url
+            with background.expect_response("**/api/health"):
+                background.evaluate("window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'))")
+            assert background.evaluate("!navigating")
+            background.close()
+            print("foreground upgrade with stalled dashboard and immediate recheck OK")
+            # No manual refresh. The dashboard is paused while the form is open.
+            page.evaluate("window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
             page.wait_for_function("!upgradeBar.hidden")
             assert page.locator("#f-name").input_value() == "unsaved"
             assert page.evaluate("PAGE_SHELL") == old

@@ -828,7 +828,7 @@
           showLogin();
           throw new Error("请重新登录");
         }
-        if (path === "/api/dashboard" && (res.ok || res.status === 304)) {
+        if (path === "/api/dashboard" && !controller.signal.aborted && (res.ok || res.status === 304)) {
           checkShell(res.headers.get("X-Workbench-Shell"));
         }
         if (res.status === 304 && path === "/api/dashboard" && DATA) return null;
@@ -2168,26 +2168,32 @@
       showToast("飞书机器人配置已保存"); await loadDashboard();
     }
 
-    // Only reload after the server and the controlling worker agree on the new page.
+    // Foreground checks do not wait for dashboard data, which may still be in flight.
     const PAGE_SHELL = "__SHELL_ID__";
     const PAGE_VERSION = "__APP_VERSION__";
     const workers = window.isSecureContext ? navigator.serviceWorker : null;
     const upgradeBar = document.getElementById("upgrade-status");
-    let targetShell, readyShell, workerCheck, upgradeTimer, navigating = false;
+    let targetShell, readyShell, upgradeTimer, navigating = false;
+    let versionProbe, preparing, lastWake = 0;
+    const updateURL = new URL(location.href);
+    if (updateURL.searchParams.has("_wb")) {
+      updateURL.searchParams.delete("_wb");
+      history.replaceState(history.state, "", updateURL);
+    }
 
     function applyUpgrade() {
       clearTimeout(upgradeTimer);
       if (navigating || !targetShell || targetShell !== readyShell || document.hidden ||
           !navigator.onLine || authRequired) return;
       upgradeBar.hidden = false;
-      if (editing() || launcher.open || pendingWrites.size || activeSync) {
+      if (editing() || launcher.open || pendingWrites.size) {
         upgradeBar.textContent = "新版已就绪，完成当前操作后自动更新";
         upgradeTimer = setTimeout(applyUpgrade, 1000);
         return;
       }
       try {
         const previous = JSON.parse(sessionStorage.getItem("wb_upgrade"));
-        if (previous?.at > Date.now() - 60000) {
+        if (previous?.shell === targetShell && previous.at > Date.now() - 60000) {
           upgradeBar.textContent = "已下载新版，稍后自动重试";
           upgradeTimer = setTimeout(applyUpgrade, 61000);
           return;
@@ -2198,18 +2204,19 @@
           year:REPORT_YEAR, month:REPORT_MONTH
         }));
       } catch {
-        upgradeBar.textContent = "新版已就绪，下次从原图标打开即可使用";
-        return;
+        // Restricted storage prevents view restoration, but not a versioned navigation.
       }
       navigating = true;
-      location.reload();
+      activeSync?.controller.abort();
+      updateURL.searchParams.set("_wb",targetShell);
+      location.replace(updateURL);
     }
 
     function restoreAfterUpgrade() {
       try {
         const state = JSON.parse(sessionStorage.getItem("wb_upgrade"));
         if (!state || state.shell !== PAGE_SHELL || Date.now() - state.at > 60000) return;
-        sessionStorage.setItem("wb_upgrade", JSON.stringify({at:state.at}));
+        sessionStorage.removeItem("wb_upgrade");
         if (["A","B","closed"].includes(state.customers)) CUSTOMER_SUBTAB = state.customers;
         if (["deals","payments"].includes(state.report)) REPORT_TAB = state.report;
         if (["all","year","month"].includes(state.filter)) REPORT_VIEW = state.filter;
@@ -2222,12 +2229,38 @@
       } catch {}
     }
 
-    function askWorker() {
-      workers?.controller?.postMessage("workbench:version");
+    async function prepareShell(shell) {
+      // Safari can postpone worker activation. Stage the verified page independently
+      // so a versioned navigation can use it even with the previous worker.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch("/", {cache:"no-store", signal:controller.signal});
+        if (!response.ok || response.redirected || response.headers.get("X-Workbench-Shell") !== shell) {
+          throw new Error("版本切换中");
+        }
+        const copy = response.clone();
+        const html = await response.text();
+        if (!html.includes(shell) || !html.includes("</html>")) throw new Error("版本不一致");
+        if (shell !== targetShell) return;
+        if (workers) {
+          try {
+            const cache = await caches.open("mia-shell-" + shell);
+            await cache.put("/", copy);
+          } catch {
+            // If cache storage is unavailable, the worker fetches the versioned URL.
+          }
+          workers.getRegistration().then(reg => reg?.update()).catch(() => {});
+        }
+        readyShell = shell;
+        applyUpgrade();
+      } finally {
+        clearTimeout(timeout);
+      }
     }
 
     async function checkShell(shell, manual = false) {
-      if (!/^[a-f0-9]{20}$/.test(shell)) return;
+      if (navigating || !/^[a-f0-9]{20}$/.test(shell)) return;
       if (shell === PAGE_SHELL) {
         targetShell = null;
         upgradeBar.hidden = true;
@@ -2235,41 +2268,43 @@
         return;
       }
       targetShell = shell;
-      if (!workers) {
-        readyShell = shell;
-        applyUpgrade();
-        return;
-      }
+      if (readyShell === shell) return applyUpgrade();
+      if (preparing === shell) return;
+      preparing = shell;
       if (manual) showToast("正在下载新版…");
-      if (workerCheck) return;
-      workerCheck = true;
       try {
-        const registration = await workers.getRegistration() ||
-          await workers.register("/sw.js", {updateViaCache:"none"});
-        if (readyShell !== shell && !registration.installing) await registration.update();
-        askWorker();
+        await prepareShell(shell);
       } catch {
         if (manual) showToast("更新暂时失败，稍后自动重试");
       } finally {
-        workerCheck = false;
+        if (preparing === shell) preparing = null;
       }
     }
 
-    async function checkUpdate() {
-      if (!navigator.onLine) return showToast("已离线，联网后自动检查");
+    async function checkUpdate(manual = true) {
+      if (document.hidden || navigating) return;
+      if (!navigator.onLine) {
+        if (manual) showToast("已离线，联网后自动检查");
+        return;
+      }
+      versionProbe?.abort();
+      const probe = new AbortController();
+      versionProbe = probe;
+      const timer = setTimeout(() => probe.abort(), 8000);
       try {
-        const info = await api("/api/health");
-        await checkShell(info.shell, true);
-      } catch { showToast("暂时无法检查，联网后自动重试"); }
+        const response = await fetch("/api/health", {cache:"no-store", signal:probe.signal});
+        if (!response.ok) throw new Error();
+        const info = await response.json();
+        if (versionProbe === probe) await checkShell(info.shell, manual);
+      } catch {
+        if (manual) showToast("暂时无法检查，联网后自动重试");
+      } finally {
+        clearTimeout(timer);
+        if (versionProbe === probe) versionProbe = null;
+      }
     }
 
     if (workers) {
-      workers.addEventListener("controllerchange", askWorker);
-      workers.addEventListener("message", event => {
-        if (event.source !== workers.controller || event.data?.type !== "workbench:ready") return;
-        readyShell = event.data.shell;
-        applyUpgrade();
-      });
       workers.register("/sw.js", {updateViaCache:"none"})
         .catch(err => console.warn("离线首页不可用", err));
     }
@@ -2294,24 +2329,34 @@
 
     restoreAfterUpgrade();
 
+    function pause() {
+      clearTimeout(syncTimer);
+      clearTimeout(upgradeTimer);
+      versionProbe?.abort();
+      lastWake = 0;
+    }
+
     function resume() {
-      if (document.hidden) {
-        clearTimeout(syncTimer);
-        return;
-      }
-      applyUpgrade();
-      if (navigating) return;
+      if (document.hidden || navigating) return;
+      // A single tap can emit focus, pageshow and visibilitychange together.
+      if (Date.now() - lastWake < 500) return;
+      lastWake = Date.now();
+      checkUpdate(false);
       if (!failures && !activeSync && syncBar.hidden && Date.now() - lastSuccess < 3000) {
         scheduleSync(30000);
         return;
       }
       loadDashboard(false, true);
     }
-    document.addEventListener("visibilitychange", resume);
-    window.addEventListener("pageshow", event => { if (event.persisted) resume(); });
-    window.addEventListener("offline", () => loadDashboard());
-    window.addEventListener("online", resume);
-    loadDashboard();
+    document.addEventListener("visibilitychange", () => document.hidden ? pause() : resume());
+    document.addEventListener("resume", resume);
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("pageshow", e => { if (e.persisted) resume(); });
+    window.addEventListener("blur", () => { lastWake = 0; });
+    window.addEventListener("focus", resume);
+    window.addEventListener("offline", () => { pause(); loadDashboard(); });
+    window.addEventListener("online", () => { lastWake = 0; resume(); });
+    resume();
   </script>
 </body>
 </html>

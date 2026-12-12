@@ -36,13 +36,16 @@ self.addEventListener("fetch", event => {
   const home = request.mode === "navigate" && url.pathname === "/";
   if (!home && !["/manifest.json", "/static/icon.png"].includes(url.pathname)) return;
   event.respondWith((async () => {
-    const cache = await caches.open(bucket).catch(() => null);
+    // Explicit upgrades must never fall back to the old cached homepage.
+    const requested = home && url.searchParams.get("_wb");
+    const version = /^[a-f0-9]{20}$/.test(requested) ? requested : SHELL_ID;
+    const cache = await caches.open(prefix + version).catch(() => null);
     const key = home ? "/" : url.pathname;
     const hit = cache && await cache.match(key).catch(() => null);
-    if (hit) return hit;
+    if (hit && (!home || hit.headers.get("X-Workbench-Shell") === version)) return hit;
     const response = await fetch(request);
     if (cache && response.ok && !response.redirected &&
-        (!home || response.headers.get("X-Workbench-Shell") === SHELL_ID)) {
+        (!home || response.headers.get("X-Workbench-Shell") === version)) {
       await cache.put(key, response.clone()).catch(() => {});
     }
     return response;
