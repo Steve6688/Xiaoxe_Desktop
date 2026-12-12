@@ -93,6 +93,7 @@ with local_server() as url, sync_playwright() as pw:
     assert page.locator(".mobile-tab").all_text_contents() == ["总览","待办","客户","审批","更多"]
     assert page.locator("#quick-todo").inner_text() == "＋ 待办"
     button = page.locator("#quick-todo").bounding_box()
+    assert button["height"] >= 48
     assert button["x"] > 195 and button["y"] + button["height"] < page.locator("#mobile-nav").bounding_box()["y"]
     assert not page.locator("[data-view=notes]").count()
     page.locator("#quick-todo").tap()
@@ -148,9 +149,31 @@ with local_server() as url, sync_playwright() as pw:
     page.locator(".todo-tools button").first.click()
     page.locator("#f-title").fill("edited mobile task")
     page.locator("#f-due").fill("2025-01-02")
+    page.locator("#f-note").fill("test note")
     page.locator("#modal-submit-btn").click()
     page.wait_for_function("DATA.todos[0].title === 'edited mobile task'")
     assert page.locator(".overdue").is_visible()
+    changes = []
+    page.on("request", lambda req: changes.append(req.url) if req.method == "PATCH" else None)
+    for view in ("dashboard", "todos"):
+        page.locator(f".mobile-tab[data-view={view}]").tap()
+        box = page.locator(".todo-check")
+        assert box.bounding_box()["width"] >= 26
+        for part in (".card-title", ".card-meta", ".card-desc"):
+            page.locator(".todo-body " + part).first.tap()
+            assert not box.is_checked()
+        page.locator(".todo-body").first.tap(position={"x":30, "y":12})
+        assert not box.is_checked() and not changes
+    box.tap()
+    page.wait_for_function("DATA.todos[0].is_done === 1 && !activeSync")
+    page.locator(".todo-group-head").filter(has_text="已完成").tap()
+    assert box.is_checked() and len(changes) == 1
+    page.locator(".todo-body .card-title").first.tap()
+    assert box.is_checked() and len(changes) == 1
+    box.tap()
+    page.wait_for_function("DATA.todos[0].is_done === 0 && !activeSync")
+    assert not box.is_checked() and len(changes) == 2
+    print("checkbox-only completion and undo OK")
     page.locator(".mobile-tab[data-view=approvals]").click()
     page.locator('[aria-label="搜索工作台"]').click()
     page.locator("#lookup").fill("edited mobile")
