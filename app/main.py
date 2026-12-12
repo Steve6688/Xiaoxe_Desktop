@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261212-08"
+APP_VERSION = "20261212-09"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 

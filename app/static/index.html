@@ -199,24 +199,34 @@
       margin-bottom: 12px;
     }
     .panel-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-    .list { display: flex; flex-direction: column; gap: 10px; }
+    .list { display:flex; flex-direction:column; gap:6px }
     .card {
-      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 8px 11px;
       background: var(--bg); transition: border-color 0.12s;
     }
     .card:hover { border-color: var(--primary); }
-    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-    .card-title { font-weight: 600; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+    .card-top { display:flex; align-items:flex-start; justify-content:space-between; gap:7px }
+    .card-title { white-space:pre-wrap; font-weight: 600; font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
     .card-title.done { text-decoration: line-through; color: var(--text-3); }
-    .card-meta { color: var(--text-2); font-size: 12.5px; margin-top: 5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
-    .card-desc { color: var(--text-2); font-size: 13.5px; line-height: 1.55; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .card-follow { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 7px 10px; font-size: 13px; line-height: 1.5; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
-    .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .todo-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .card-meta { color: var(--text-2); font-size: 12.5px; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px 7px; align-items: center; font-variant-numeric: tabular-nums; }
+    .card-desc { color: var(--text-2); font-size: 13.5px; line-height: 1.42; margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .card-follow { color: var(--warning); background: var(--warning-soft); border-radius: 8px; padding: 5px 8px; font-size: 13px; line-height: 1.4; margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
+    .card-actions { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:6px }
+    .card-actions .btn-sm, .card-meta .btn-sm { padding:4px 8px }
+    .card-meta:empty, .card-desc:empty { display:none }
+    .card-meta > *, .card .amount-pill { min-width:0; max-width:100%; overflow-wrap:anywhere }
+    .card .amount-pill { white-space:normal }
+    .card .badge { max-width:55%; white-space:normal }
+    .record-row { padding:7px 9px; border:1px solid var(--border); border-radius:9px; background:var(--surface) }
+    .record-row.payment { display:flex; flex-direction:column; gap:4px }
+    .record-row .card-top { flex-wrap:wrap }
+    .record-row .card-top > :first-child { flex:1 1 8em }
+    .record-row .card-top .amount-pill { font-size:14px }
+    .todo-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: start; }
     .todo-group { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
     .todo-group-head {
       width: 100%; display: flex; align-items: center; gap: 9px;
-      padding: 11px 14px; background: var(--surface-2); border: 0;
+      padding: 8px 12px; background: var(--surface-2); border: 0;
       cursor: pointer; text-align: left; font: inherit; color: var(--text);
     }
     .todo-group-head:hover { background: var(--primary-soft); }
@@ -228,8 +238,8 @@
     .todo-group-name { font-weight: 700; font-size: 14px; }
     .todo-group-arrow { margin-left: auto; color: var(--text-3); font-size: 12px; transition: transform 0.15s; }
     .todo-group-arrow.open { transform: rotate(180deg); }
-    .todo-group-body { padding: 10px 12px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
-    .todo-group-body .card { padding: 10px 12px; }
+    .todo-group-body { padding: 6px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .todo-group-body .card { padding: 7px 9px; }
     .todo-group-empty { color: var(--text-3); font-size: 13px; padding: 6px 2px; }
     .todo-group-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
     .todo-group-summary-item {
@@ -267,7 +277,7 @@
     }
     .report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
     .report-kpi {
-      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 8px 11px;
       background: var(--surface-2);
     }
     .report-kpi-label { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 5px; }
@@ -293,7 +303,7 @@
       text-align: left; padding: 8px 10px; font-size: 12px; color: var(--text-2);
       font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap;
     }
-    .ledger-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .ledger-table td { padding: 6px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     .ledger-table tr:last-child td { border-bottom: 0; }
     .ledger-table tbody tr:hover td { background: var(--surface-2); }
     .ledger-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -320,20 +330,29 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      width: 100%; max-width: 460px; background: var(--surface);
-      border-radius: 18px; padding: 20px; border: 1px solid var(--border);
-      max-height: 90vh; overflow-y: auto;
+      display:flex; flex-direction:column; width:100%; max-width:480px;
+      background:var(--surface); border:1px solid var(--border); border-radius:18px;
+      padding:16px; max-height:90vh; max-height:90dvh;
     }
-    .modal h3 { margin: 0 0 14px; font-size: 17px; }
-    .form-group { margin-bottom: 12px; }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .form-row .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 4px; font-weight: 500; }
+    .modal h3 { margin:0 0 6px; font-size:17px }
+    #modal-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px; margin:0 -4px }
+    .form-group { margin-bottom:10px }
+    .form-group label { display:block; font-size:13px; color:var(--text-2); margin-bottom:4px; font-weight:500 }
     .form-control {
-      width: 100%; padding: 9px 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--surface-2);
+      width:100%; min-width:0; min-height:38px; padding:6px 10px; line-height:1.35;
+      border-radius:9px; border:1px solid var(--border); background:var(--surface-2);
     }
-    textarea.form-control { min-height: 78px; resize: vertical; }
+    #modal-body .form-group {
+      display:grid; grid-template-columns:6.2em minmax(0,1fr); align-items:center;
+      gap:8px; margin:0; font-size:13px;
+    }
+    #modal-body .form-group + .form-group { margin-top:7px }
+    #modal-body label { margin:0; line-height:1.35; overflow-wrap:anywhere }
+    #modal-body textarea { display:block; resize:none; overflow-wrap:anywhere }
+    #modal-body .form-group:has(textarea) label { align-self:start; padding-top:10px }
+    @supports (field-sizing:content) {
+      #modal-body textarea { field-sizing:content; overflow-y:hidden }
+    }
     .priority-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .priority-option {
       display: flex; align-items: center; justify-content: center; gap: 5px;
@@ -346,7 +365,7 @@
     .priority-option.active[data-priority="high"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
     .priority-option.active[data-priority="medium"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); }
     .priority-option.active[data-priority="low"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
-    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .modal-footer { display:flex; flex:none; gap:8px; margin-top:8px }
 
     /* Floating quick entry */
     .fab {
@@ -357,17 +376,17 @@
       display: flex; align-items: center; gap: 6px;
     }
 
-    #f-title { padding:13px; font-size:16px }
-    .quick-dates { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:8px; margin:12px 0 }
+    #f-title { padding:9px 10px; font-size:16px }
+    .quick-dates { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:7px; margin:8px 0 }
     .quick-dates button { border-radius:10px; border:1px solid var(--border); padding:0 13px; background:var(--surface); cursor:pointer }
     .quick-dates button[aria-pressed=true] { background:var(--primary-soft); border-color:var(--primary); color:var(--primary); font-weight:600 }
-    .quick-dates input { min-width:0; min-height:42px; padding:6px }
-    .todo-note { margin-top:12px }
+    .quick-dates input { min-width:0; min-height:40px; padding:5px }
+    .todo-note { margin-top:5px }
     .todo-note summary { cursor:pointer; font-size:14px; color:var(--text-2); padding:6px 0 }
     @media(max-width:900px) {
       .fab { right:16px; padding:13px 20px; bottom:calc(88px + var(--safe-bottom)); font-size:16px; min-height:48px }
-      .modal-backdrop:has(#f-title) { top:var(--visible-top,0); height:var(--visible-height,100dvh); bottom:auto }
-      .modal:has(#f-title) { max-height:96% }
+      .modal-backdrop.open { top:var(--visible-top,0); height:var(--visible-height,100dvh); bottom:auto }
+      .modal-backdrop .modal { max-height:96% }
     }
     .title-row { display:flex; align-items:center }
     #mobile-settings { display:none }
@@ -435,7 +454,7 @@
       .topbar-sub { font-size: 12.5px; }
       .panel { padding: 14px; border-radius: 16px; margin-bottom: 14px; }
       .panel-title { font-size: 15.5px; }
-      .card { padding: 13px; border-radius: 14px; }
+      .card { padding:8px 10px; border-radius:12px }
       .card-title { font-size: 15px; }
       .card-desc { font-size: 14px; }
       .btn-sm { padding: 7px 12px; font-size: 13px; min-height: 34px; border-radius: 10px; }
@@ -445,7 +464,7 @@
       .modal-backdrop { align-items: flex-end; padding: 0; }
       .modal {
         max-width: 100%; border-radius: 22px 22px 0 0;
-        padding: 20px 18px calc(20px + var(--safe-bottom));
+        padding: 14px 16px calc(12px + var(--safe-bottom));
         max-height: 88vh;
       }
       .dash-grid { grid-template-columns: 1fr; }
@@ -453,7 +472,7 @@
       .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .report-kpi-val { font-size: 18px; }
       .ledger-table { min-width: 660px; }
-      .ledger-table td, .ledger-table th { padding: 8px; }
+      .ledger-table td, .ledger-table th { padding: 6px 8px; }
       .trend-bar-wrap { flex: 0 0 46px; }
       .mobile-nav { display: grid; }
     }
@@ -527,15 +546,19 @@
     #matches b { color:var(--primary); flex-shrink:0 }
     #matches button:hover,.shortcuts button:hover { background:var(--primary-soft) }
     .modal-footer .btn { min-height:44px; flex:1 }
-    .modal { overscroll-behavior:contain; max-height:88dvh }
-    .modal-footer { position:sticky; bottom:0; background:var(--surface); padding-top:10px; box-shadow:0 18px var(--surface) }
     .modal-footer button:disabled { opacity:.65; cursor:wait }
-    .todo-tools { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end }
+    .todo-tools { display:flex; align-self:flex-start; gap:3px; flex:none; justify-content:flex-end }
     .todo-tools .btn { padding:5px 8px }
     .overdue { color:var(--danger); font-weight:600 }
     #toast { width:max-content; max-width:90vw; text-align:center }
     .amounts strong { overflow-wrap:anywhere }
-    @media(max-width:460px) { .todo-tools { flex-direction:column } }
+    @media(min-width:901px) and (max-width:1220px) {
+      .todo-groups { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    }
+    @media(max-width:355px) {
+      #modal-body .form-group { grid-template-columns:5.1em minmax(0,1fr); gap:5px }
+      .quick-dates button { padding:0 8px }
+    }
     @media(max-width:1100px) {
       .todo-group-summary { grid-template-columns:repeat(2,minmax(0,1fr)) }
       .metrics button { padding:12px; gap:0 8px }
@@ -570,7 +593,7 @@
       .sub-tabs { gap:5px }
       .sub-tab { font-size:12px; padding:9px 10px; flex-grow:1 }
       .todo-group-summary-item { min-height:40px }
-      .card { padding:12px }
+
     }
     @media(prefers-reduced-motion:reduce) {
       *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
@@ -1459,13 +1482,13 @@
                   ${(c.unit_count || c.expected_amount || c.expected_deal_date) ? `
                     <div class="card-meta">
                       ${c.unit_count ? `<span>🏠 ${c.unit_count} 套</span>` : ""}
-                      ${c.expected_amount ? `<span class="amount-pill" style="font-size:13px;padding:2px 9px;">${fmtMoney(c.expected_amount)}</span>` : ""}
+                      ${c.expected_amount ? `<span class="amount-pill" style="font-size:13px;padding:2px 9px;">${fmtMoneyFull(c.expected_amount)}</span>` : ""}
                       ${c.expected_deal_date ? `<span>📅 预计 ${esc(c.expected_deal_date)}</span>` : ""}
                     </div>
                   ` : ""}
                   ${c.follow_up ? `<div class="card-follow">📌 待跟进：${esc(c.follow_up)}</div>` : ""}
                   <div class="card-actions">
-                    ${!c.is_closed && c.category === "A" ? `<button class="btn btn-success btn-sm" onclick="closeCustomer(${c.id})">✅ 勾选成交（移出A类）</button>` : ""}
+                    ${!c.is_closed && c.category === "A" ? `<button class="btn btn-success btn-sm" onclick="closeCustomer(${c.id})">标记成交并归档</button>` : ""}
                     ${!c.is_closed && c.category === "B" ? `<button class="btn btn-primary btn-sm" onclick="upgradeCustomer(${c.id})">⬆️ 升为 A 类</button>` : ""}
                     ${c.is_closed ? `<button class="btn btn-ghost btn-sm" onclick="reopenCustomer(${c.id})">↩️ 恢复到列表</button>` : ""}
                     <button class="btn btn-ghost btn-sm" onclick="editCustomer(${c.id})">✏️ 编辑</button>
@@ -1503,7 +1526,7 @@
                   </div>
                   <div class="list">
                     ${g.items.map(a => `
-                      <div id="approvals-${a.id}" style="padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);">
+                      <div id="approvals-${a.id}" class="record-row">
                         <div class="card-top">
                           <div style="font-weight:600;">${esc(a.title)}</div>
                           <span class="badge ${a.status === "pending" ? "badge-warning" : "badge-success"}">${a.status === "pending" ? "审批中" : "已结束"}</span>
@@ -1548,9 +1571,9 @@
                   </div>
                   <div class="list">
                     ${g.tasks.map(t => `
-                      <div id="payments-${t.id}" style="padding:11px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-                          <div style="font-weight:600;flex:1;${t.status === "paid" ? "text-decoration:line-through;color:var(--text-3);" : ""}">${esc(t.task_title)}</div>
+                      <div id="payments-${t.id}" class="record-row payment">
+                        <div class="card-top">
+                          <div style="font-weight:600;${t.status === "paid" ? "text-decoration:line-through;color:var(--text-3);" : ""}">${esc(t.task_title)}</div>
                           ${t.amount ? `<span class="amount-pill ${t.status === "paid" ? "paid" : ""}">${esc(t.amount)}</span>` : ""}
                         </div>
                         <div class="card-meta" style="margin-top:0;">
@@ -1917,9 +1940,21 @@
     }
 
     // Keep the composer above the on-screen keyboard on mobile Safari.
+    const modalBody = document.getElementById("modal-body");
+    function sizeField(field) {
+      if (CSS.supports("field-sizing", "content") || !field.offsetWidth) return;
+      field.style.height = "auto";
+      field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + "px";
+    }
+    function sizeFields() {
+      modalBody.querySelectorAll("textarea").forEach(sizeField);
+    }
+    modalBody.addEventListener("toggle", sizeFields, true);
+    window.addEventListener("resize", sizeFields);
+
     function fitComposer() {
       const viewport = window.visualViewport;
-      if (!viewport || !document.getElementById("f-title")) return;
+      if (!viewport || !modalBody.childElementCount) return;
       const backdrop = document.getElementById("modal-backdrop");
       backdrop.style.setProperty("--visible-top", viewport.offsetTop + "px");
       backdrop.style.setProperty("--visible-height", viewport.height + "px");
@@ -1937,9 +1972,15 @@
     function openModal(title, bodyHtml, onSubmit) {
       modalOpener = document.activeElement;
       modalDirty = false;
-      document.getElementById("modal-body").oninput = () => { modalDirty = true; };
       document.getElementById("modal-title").textContent = title;
-      document.getElementById("modal-body").innerHTML = bodyHtml;
+      modalBody.oninput = event => {
+        modalDirty = true;
+        if (event.target.matches("textarea")) sizeField(event.target);
+      };
+      modalBody.innerHTML = bodyHtml;
+      for (const label of modalBody.querySelectorAll(".form-group label")) {
+        label.htmlFor = label.nextElementSibling.id;
+      }
       const submit = document.getElementById("modal-submit-btn");
       submit.disabled = false;
       submit.textContent = "保存";
@@ -1958,7 +1999,9 @@
       };
       submit.onclick = save;
       document.getElementById("modal-backdrop").classList.add("open");
-      document.querySelector(".modal").scrollTop = 0;
+      fitComposer();
+      sizeFields();
+      modalBody.scrollTop = 0;
       document.querySelector("#modal-body input, #modal-body textarea")?.focus({preventScroll:true});
     }
     function closeModal() {
@@ -1978,8 +2021,8 @@
         return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
       };
       openModal(todo ? "编辑待办" : "待办", `
-        <input id="f-title" class="form-control" aria-label="待办内容" enterkeyhint="done"
-          autocomplete="off" value="${esc(todo?.title)}" placeholder="要做什么？输入后回车保存" />
+        <textarea rows="1" id="f-title" class="form-control" aria-label="待办内容" enterkeyhint="done"
+          autocomplete="off" placeholder="要做什么？输入后回车保存">${esc(todo?.title)}</textarea>
         <div class="quick-dates">
           <button type="button" data-date="${localDate(0)}">今天</button>
           <button type="button" data-date="${localDate(1)}">明天</button>
@@ -1988,7 +2031,7 @@
         ${priorityPicker(todo?.priority || "high")}
         <details class="todo-note" ${todo ? "open" : ""}>
           <summary>备注</summary>
-          <textarea id="f-note" class="form-control" aria-label="备注" placeholder="补充说明（选填）">${esc(todo?.note)}</textarea>
+          <textarea rows="1" id="f-note" class="form-control" aria-label="备注" placeholder="补充说明（选填）">${esc(todo?.note)}</textarea>
         </details>
       `, async () => {
         const title = input.value.trim();
@@ -2007,7 +2050,6 @@
         showToast(todo ? "待办已更新" : "已加入待办");
         await loadDashboard();
       });
-      fitComposer();
       const input = document.getElementById("f-title");
       const due = document.getElementById("f-due");
       const chips = document.querySelectorAll(".quick-dates button");
@@ -2027,10 +2069,10 @@
 
     function openAfterSaleModal() {
       openModal("新增售后跟进", `
-        <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" placeholder="例如：云栖青年公寓（选填）" /></div>
-        <div class="form-group"><label>负责人姓名</label><input id="f-contact" class="form-control" placeholder="例如：张经理（选填）" /></div>
+        <div class="form-group"><label>公寓名称</label><textarea rows="1" id="f-apt" class="form-control" placeholder="例如：云栖青年公寓（选填）"></textarea></div>
+        <div class="form-group"><label>负责人姓名</label><textarea rows="1" id="f-contact" class="form-control" placeholder="例如：张经理（选填）"></textarea></div>
         <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" placeholder="138...（选填）" /></div>
-        <div class="form-group"><label>售后具体问题</label><textarea id="f-issue" class="form-control" placeholder="详细描述售后问题（选填）"></textarea></div>
+        <div class="form-group"><label>售后具体问题</label><textarea rows="1" id="f-issue" class="form-control" placeholder="详细描述售后问题（选填）"></textarea></div>
       `, async () => {
         const body = {
           apartment_name: document.getElementById("f-apt").value.trim(),
@@ -2060,16 +2102,14 @@
             <option value="B" ${cat === "B" ? "selected" : ""}>B 类（需持续跟进）</option>
           </select>
         </div>
-        <div class="form-group"><label>客户姓名</label><input id="f-name" class="form-control" value="${val("name")}" placeholder="例如：王总（选填）" /></div>
+        <div class="form-group"><label>客户姓名</label><textarea rows="1" id="f-name" class="form-control" placeholder="例如：王总（选填）">${val("name")}</textarea></div>
         <div class="form-group"><label>电话</label><input id="f-phone" class="form-control" type="tel" value="${val("phone")}" placeholder="137...（选填）" /></div>
-        <div class="form-group"><label>公寓名称</label><input id="f-apt" class="form-control" value="${val("apartment_name")}" placeholder="例如：星辰国际公寓（选填）" /></div>
-        <div class="form-group"><label>项目介绍</label><textarea id="f-intro" class="form-control" placeholder="房源规模、意向产品等（选填）">${val("project_intro")}</textarea></div>
-        <div class="form-row">
-          <div class="form-group"><label>套数</label><input id="f-units" class="form-control" type="number" min="0" step="1" value="${isEdit ? (customer.unit_count || "") : ""}" placeholder="例如：120" /></div>
-          <div class="form-group"><label>预计成交金额（元）</label><input id="f-amount" class="form-control" type="number" min="0" step="0.01" value="${isEdit && customer.expected_amount ? customer.expected_amount : ""}" placeholder="例如：360000" /></div>
-        </div>
+        <div class="form-group"><label>公寓名称</label><textarea rows="1" id="f-apt" class="form-control" placeholder="例如：星辰国际公寓（选填）">${val("apartment_name")}</textarea></div>
+        <div class="form-group"><label>项目介绍</label><textarea rows="1" id="f-intro" class="form-control" placeholder="房源规模、意向产品（选填）">${val("project_intro")}</textarea></div>
+        <div class="form-group"><label>套数</label><input id="f-units" class="form-control" type="number" min="0" step="1" value="${isEdit ? (customer.unit_count || "") : ""}" placeholder="例如：120" /></div>
+        <div class="form-group"><label>预计成交金额<br>（元）</label><input id="f-amount" class="form-control" type="number" min="0" step="0.01" value="${isEdit && customer.expected_amount ? customer.expected_amount : ""}" placeholder="例如：360000" /></div>
         <div class="form-group"><label>预计成交时间</label><input id="f-deal-date" class="form-control" type="month" value="${isEdit ? (customer.expected_deal_date || "").slice(0, 7) : ""}" /></div>
-        <div class="form-group"><label>待跟进事项</label><textarea id="f-follow" class="form-control" placeholder="每行一条，开头写日期，例如：下周三，跟进采购（到期自动进待办）">${val("follow_up")}</textarea></div>
+        <div class="form-group"><label>待跟进事项</label><textarea rows="1" id="f-follow" class="form-control" placeholder="每行一条，日期开头，到期转待办。如：下周三 跟进采购">${val("follow_up")}</textarea></div>
       `, async () => {
         const body = {
           category: document.getElementById("f-cat").value,

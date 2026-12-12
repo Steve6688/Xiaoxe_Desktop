@@ -213,7 +213,30 @@ with local_server() as url, sync_playwright() as pw:
     page.locator("#primary-add-btn").click()
     page.locator("[data-key=customers]").click()
     assert page.locator("#f-name").is_visible()
+    assert page.locator("#modal-body .form-group").count() == 9
+    assert page.locator(".modal").bounding_box()["height"] < 600
+    apartment = "望江国际公寓" * 8
+    description = "完整项目资料，分期交付。\n" * 9 + "最后一行"
+    page.locator("#f-name").fill("周经理")
+    page.locator("#f-apt").fill(apartment)
+    page.locator("#f-intro").fill(description)
+    page.locator("#f-amount").fill("965432.18")
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width":width, "height":680})
+        page.wait_for_timeout(100)
+        assert page.evaluate("modalBody.scrollWidth <= modalBody.clientWidth")
+        assert page.evaluate("Array.from(modalBody.querySelectorAll('textarea')).every(el=>el.scrollHeight<=el.clientHeight+1)")
+        assert page.locator("#modal-submit-btn").bounding_box()["y"] < 640
+    page.locator("#modal-submit-btn").click()
+    page.wait_for_function("DATA.customers_a.length === 1 && !activeSync")
+    page.evaluate("switchView('customers')")
+    assert apartment in page.locator("#content").inner_text()
+    assert page.locator(".card-desc").first.text_content() == description
+    assert "965,432.18" in page.locator(".amount-pill").first.inner_text()
+    page.evaluate("editCustomer(DATA.customers_a[0].id)")
+    assert page.locator("#f-intro").input_value() == description
     page.keyboard.press("Escape")
+    print("compact forms, long text wrapping and round trip OK")
     page.emulate_media(reduced_motion="reduce", color_scheme="dark")
     page.evaluate("toggleTheme()")
     for width in (360, 1280):
