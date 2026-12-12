@@ -90,7 +90,10 @@ with local_server() as url, sync_playwright() as pw:
     page.wait_for_function("lastSuccess > 0", timeout=5000)
     page.evaluate("navigator.serviceWorker.ready.then(() => true)")
     page.wait_for_function("!!navigator.serviceWorker.controller")
-    assert page.locator("#desktop-todo").is_hidden()
+    assert page.locator(".mobile-tab").all_text_contents() == ["总览","待办","客户","审批","更多"]
+    assert page.locator("#quick-todo").inner_text() == "＋ 待办"
+    button = page.locator("#quick-todo").bounding_box()
+    assert button["x"] > 195 and button["y"] + button["height"] < page.locator("#mobile-nav").bounding_box()["y"]
     assert not page.locator("[data-view=notes]").count()
     page.locator("#quick-todo").tap()
     assert page.evaluate("document.activeElement.id === 'f-title'")
@@ -148,8 +151,7 @@ with local_server() as url, sync_playwright() as pw:
     page.locator("#modal-submit-btn").click()
     page.wait_for_function("DATA.todos[0].title === 'edited mobile task'")
     assert page.locator(".overdue").is_visible()
-    page.locator(".mobile-tab[data-view=more]").click()
-    page.locator("[data-key=approvals]").click()
+    page.locator(".mobile-tab[data-view=approvals]").click()
     page.locator('[aria-label="搜索工作台"]').click()
     page.locator("#lookup").fill("edited mobile")
     page.locator("#matches button").click()

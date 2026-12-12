@@ -348,7 +348,7 @@
     .priority-option.active[data-priority="low"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
     .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
-    /* Desktop quick entry */
+    /* Floating quick entry */
     .fab {
       position: fixed; right: 20px; bottom: 24px; z-index: 400;
       background: var(--primary); color: #fff; border: none;
@@ -357,17 +357,6 @@
       display: flex; align-items: center; gap: 6px;
     }
 
-    .fab kbd { padding:1px 5px; border:1px solid #ffffff88; border-radius:5px; font-size:12px }
-    .capture {
-      display:flex; flex-direction:column; align-items:center; justify-content:center;
-      position:relative; justify-self:center; align-self:center; width:min(58px,100%); height:54px;
-      border:0; border-radius:18px; font-size:12px; font-weight:650; cursor:pointer;
-      color:white; background:linear-gradient(145deg,#7571ed,#4641bc);
-      box-shadow:0 4px 12px #514cc440,inset 0 1px 0 #ffffff55;
-      transition:transform .16s ease;
-    }
-    .capture svg { width:24px; height:24px }
-    .capture:active { transform:scale(.94) }
     #f-title { padding:13px; font-size:16px }
     .quick-dates { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:8px; margin:12px 0 }
     .quick-dates button { border-radius:10px; border:1px solid var(--border); padding:0 13px; background:var(--surface); cursor:pointer }
@@ -376,7 +365,7 @@
     .todo-note { margin-top:12px }
     .todo-note summary { cursor:pointer; font-size:14px; color:var(--text-2); padding:6px 0 }
     @media(max-width:900px) {
-      .fab { display:none }
+      .fab { right:16px; padding:10px 14px; bottom:calc(88px + var(--safe-bottom)); font-size:13px }
       .modal-backdrop:has(#f-title) { top:var(--visible-top,0); height:var(--visible-height,100dvh); bottom:auto }
       .modal:has(#f-title) { max-height:96% }
     }
@@ -705,8 +694,8 @@
     </main>
   </div>
 
-  <!-- Desktop quick entry -->
-  <button class="fab" id="desktop-todo" style="display:none;" onclick="openTodoModal()" title="记待办 (N)">＋ 记待办 <kbd>N</kbd></button>
+  <!-- Floating quick entry -->
+  <button class="fab" id="quick-todo" style="display:none;" onclick="openTodoModal()" title="待办 (N)">＋ 待办</button>
 
   <!-- iPhone Bottom Tab Bar -->
   <nav class="mobile-nav" id="mobile-nav" style="display:none;">
@@ -734,8 +723,7 @@
       set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
       remove(key) { try { localStorage.removeItem(key); } catch {} },
     };
-    const MOBILE_VIEWS = ["dashboard", "todos", "customers", "more"];
-    const DOCK_ITEMS = ["dashboard","todos","capture","customers","more"];
+    const MOBILE_VIEWS = ["dashboard", "todos", "customers", "approvals", "more"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
       after_sales: `<span class="nav-icon" style="background:rgba(249,115,22,0.14);color:#f97316;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg></span>`,
@@ -873,7 +861,7 @@
       document.getElementById("login-screen").style.display = "flex";
       playAvatar(".login-avatar");
       document.getElementById("app-shell").style.display = "none";
-      document.getElementById("desktop-todo").style.display = "none";
+      document.getElementById("quick-todo").style.display = "none";
       document.getElementById("mobile-nav").style.display = "none";
     }
 
@@ -882,7 +870,7 @@
       document.getElementById("login-screen").style.display = "none";
       document.getElementById("app-shell").style.display = "flex";
       playAvatar(".brand-avatar");
-      document.getElementById("desktop-todo").style.display = "";
+      document.getElementById("quick-todo").style.display = "";
       document.getElementById("mobile-nav").style.display = "";
     }
 
@@ -1033,8 +1021,7 @@
     const dock = document.getElementById("mobile-nav");
     const symbol = key => document.querySelector('.nav-item[data-view="'+key+'"] svg')?.outerHTML ||
       '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-    dock.insertAdjacentHTML("beforeend", DOCK_ITEMS.map(key => key === "capture" ?
-      `<button class="capture" id="quick-todo" onclick="openTodoModal()" aria-label="记待办"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>记待办</button>` :
+    dock.insertAdjacentHTML("beforeend", MOBILE_VIEWS.map(key =>
       `<button class="mobile-tab" data-view="${key}" onclick="switchView('${key}')"><span class="mobile-tab-icon">${symbol(key)}</span>${names[key]}</button>`
     ).join(""));
     document.querySelectorAll(".nav-item").forEach(el => {
@@ -1051,7 +1038,7 @@
         if (active) el.setAttribute("aria-current","page");
         else el.removeAttribute("aria-current");
       });
-      document.getElementById("mobile-nav-pill").style.transform = `translateX(${100 * DOCK_ITEMS.indexOf(tab)}%)`;
+      document.getElementById("mobile-nav-pill").style.transform = `translateX(${100 * MOBILE_VIEWS.indexOf(tab)}%)`;
     }
     markNavigation();
 
@@ -1095,7 +1082,7 @@
     function showLauncher(mode) {
       const search = mode === "search";
       const create = mode === "create";
-      const keys = create ? ["todos","customers","after_sales"] : ["approvals","payments","after_sales","reports","settings"];
+      const keys = create ? ["todos","customers","after_sales"] : ["payments","after_sales","reports","settings"];
       launcher.innerHTML = `<header><strong id="launcher-title">${search ? "搜索工作台" : create ? "快速新增" : "更多功能"}</strong>
         <button class="btn btn-ghost" aria-label="关闭" onclick="launcher.close()">×</button></header>` +
         (search ? `<input type="search" autocomplete="off" id="lookup" aria-label="搜索记录" class="form-control" placeholder="姓名、手机号、项目或任务关键词" autofocus>
@@ -1945,7 +1932,7 @@
       const submit = document.getElementById("modal-submit-btn");
       submit.disabled = false;
       submit.textContent = "保存";
-      for (const id of ["app-shell","desktop-todo","mobile-nav"]) document.getElementById(id).inert = true;
+      for (const id of ["app-shell","quick-todo","mobile-nav"]) document.getElementById(id).inert = true;
       const save = async () => {
         submit.disabled = true;
         submit.textContent = "保存中…";
@@ -1966,7 +1953,7 @@
     function closeModal() {
       document.getElementById("modal-backdrop").classList.remove("open");
       document.getElementById("modal-body").replaceChildren();
-      for (const id of ["app-shell","desktop-todo","mobile-nav"]) document.getElementById(id).inert = false;
+      for (const id of ["app-shell","quick-todo","mobile-nav"]) document.getElementById(id).inert = false;
       modalOpener?.focus({preventScroll:true});
       if (!syncBar.hidden) scheduleSync(250);
     }
@@ -1979,7 +1966,7 @@
         d.setDate(d.getDate() + offset);
         return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
       };
-      openModal(todo ? "编辑待办" : "记待办", `
+      openModal(todo ? "编辑待办" : "待办", `
         <input id="f-title" class="form-control" aria-label="待办内容" enterkeyhint="done"
           autocomplete="off" value="${esc(todo?.title)}" placeholder="要做什么？输入后回车保存" />
         <div class="quick-dates">
