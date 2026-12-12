@@ -47,6 +47,10 @@ class CompatCursor:
         self._cur.executemany(adapted, seq_of_params)
         return self
 
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
     def fetchone(self):
         row = self._cur.fetchone()
         if row is None:
@@ -60,7 +64,7 @@ class CompatCursor:
 @contextmanager
 def db_cursor():
     if IS_PG:
-        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=8)
         try:
             with conn.cursor() as cur:
                 yield CompatCursor(cur, True)
@@ -182,6 +186,9 @@ def init_db():
             created_at TEXT NOT NULL,
             synced_at TEXT
         )
+        """,
+        """
+        CREATE INDEX IF NOT EXISTS idx_follow_up_due ON follow_up_tasks(is_synced, target_date, id)
         """,
         """
         CREATE TABLE IF NOT EXISTS app_settings (

@@ -172,6 +172,13 @@
 
     /* Main */
     .main { flex: 1; min-width: 0; padding: 20px 24px 96px; max-width: 1280px; margin: 0 auto; width: 100%; }
+    #sync-status:not([hidden]) {
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      background:var(--primary-soft); color:var(--text-2); border-radius:12px;
+      padding:10px 12px; margin-bottom:14px; font-size:13px; line-height:1.5;
+    }
+    #sync-status button { flex-shrink:0; }
+    #sync-status button[hidden] { display:none; }
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       margin-bottom: 18px; flex-wrap: wrap;
@@ -522,7 +529,7 @@
   <!-- Login Screen -->
   <div id="login-screen" style="display:none;">
     <div class="login-card">
-      <video class="login-avatar" src="/static/avatar.mp4" poster="/static/icon.png" preload="none" autoplay loop muted playsinline></video>
+      <video class="login-avatar" data-src="/static/avatar.mp4" poster="/static/icon.png" preload="none" loop muted playsinline></video>
       <h1>Mia的业务工作台</h1>
       <p>输入访问 PIN 码（默认 8888）</p>
       <input id="pin-input" class="pin-input" type="password" inputmode="numeric" placeholder="••••" value="8888" />
@@ -536,7 +543,7 @@
     <!-- Mac Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <video class="brand-avatar" src="/static/avatar.mp4" poster="/static/icon.png" preload="none" autoplay loop muted playsinline></video>
+        <video class="brand-avatar" data-src="/static/avatar.mp4" poster="/static/icon.png" preload="none" loop muted playsinline></video>
         <span>Mia的业务工作台</span>
       </div>
       <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
@@ -642,6 +649,9 @@
         </div>
       </div>
 
+      <div id="sync-status" role="status" aria-live="polite" hidden>
+        <span></span><button type="button" class="btn btn-ghost btn-sm" onclick="loadDashboard(true)">重试</button>
+      </div>
       <div id="content"></div>
     </main>
   </div>
@@ -694,7 +704,11 @@
   <div id="toast"></div>
 
   <script>
-    const CLIENT_VERSION = "20261210-2352";
+    const storage = {
+      get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+      set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
+      remove(key) { try { localStorage.removeItem(key); } catch {} },
+    };
     const MOBILE_VIEWS = ["dashboard", "customers", "approvals", "after_sales", "notes"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
@@ -704,7 +718,7 @@
       payments: `<span class="nav-icon" style="background:rgba(16,185,129,0.14);color:#10b981;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9.5 9.5L12 12l2.5-2.5M9 13h6M9 16h6M12 12v5"/></svg></span>`,
       notes: `<span class="nav-icon" style="background:rgba(139,92,246,0.14);color:#8b5cf6;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg></span>`,
     };
-    let PIN = localStorage.getItem("wb_pin") || "";
+    let PIN = storage.get("wb_pin") || "";
     let DATA = null;
     let LAST_REFRESH_AT = "";
     let CURRENT_VIEW = "dashboard";
@@ -747,14 +761,14 @@
     }
 
     // Theme init
-    const savedTheme = localStorage.getItem("wb_theme") || "light";
+    const savedTheme = storage.get("wb_theme") || "light";
     document.documentElement.setAttribute("data-theme", savedTheme);
 
     function toggleTheme() {
       const cur = document.documentElement.getAttribute("data-theme");
       const next = cur === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem("wb_theme", next);
+      storage.set("wb_theme", next);
     }
 
     function showToast(msg) {
@@ -764,32 +778,77 @@
       setTimeout(() => el.classList.remove("show"), 2200);
     }
 
-    async function api(path, options = {}) {
-      const headers = Object.assign({ "Content-Type": "application/json", "X-PIN": PIN }, options.headers || {});
-      const res = await fetch(path, Object.assign({}, options, { headers }));
-      if (res.status === 401) {
-        localStorage.removeItem("wb_pin");
-        PIN = "";
-        showLogin();
-        throw new Error("未授权");
+    let authRequired = false;
+    let revision = 0;
+    const pendingWrites = new Set();
+
+    async function api(path, options = {}, controller = new AbortController()) {
+      const verify = path === "/api/auth/verify";
+      const write = !verify && (options.method || "GET") !== "GET";
+      const headers = { "Content-Type": "application/json", "X-PIN": PIN, ...options.headers };
+      if (write) {
+        if (!navigator.onLine) throw new Error("当前离线，未提交。联网后请再保存");
+        if (pendingWrites.has(path)) throw new Error("正在提交，请稍候");
+        pendingWrites.add(path);
       }
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || "请求失败");
+      const timeout = setTimeout(() => controller.abort(), write ? 30000 : 18000);
+      try {
+        const res = await fetch(path, { ...options, headers, cache: "no-store", signal: controller.signal });
+        if (res.status === 401 && !verify) {
+          authRequired = true;
+          revision++;
+          clearTimeout(syncTimer);
+          PIN = "";
+          DATA = null;
+          dashboardTag = "";
+          REPORT_CACHE = {};
+          for (const key of ["wb_pin", "wb_cache_data", "wb_cache_at"]) storage.remove(key);
+          document.getElementById("content").replaceChildren();
+          closeModal();
+          showLogin();
+          throw new Error("请重新登录");
+        }
+        if (res.status === 304 && path === "/api/dashboard" && DATA) return null;
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const detail = typeof err.detail === "string" ? err.detail : "";
+          throw new Error(detail || (write && res.status >= 500 ? "提交结果未知，请刷新核对" : "服务暂时不可用，请稍后再试"));
+        }
+        const data = await res.json();
+        if (write) revision++;
+        return path === "/api/dashboard" ? {data, tag: res.headers.get("ETag")} : data;
+      } catch (err) {
+        if (err instanceof TypeError || err instanceof SyntaxError || controller.signal.aborted) {
+          throw new Error(write ? "提交结果未知，请先刷新核对，避免重复" : "连接中断或超时，请稍后重试");
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeout);
+        if (write) pendingWrites.delete(path);
       }
-      return res.json();
+    }
+
+    function playAvatar(selector) {
+      const video = document.querySelector(selector);
+      if (!video.offsetWidth || navigator.connection?.saveData || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (!video.src) video.src = video.dataset.src;
+      video.play().catch(() => {});
     }
 
     function showLogin() {
+      document.querySelector(".brand-avatar").pause();
       document.getElementById("login-screen").style.display = "flex";
+      playAvatar(".login-avatar");
       document.getElementById("app-shell").style.display = "none";
       document.getElementById("fab-note").style.display = "none";
       document.getElementById("mobile-nav").style.display = "none";
     }
 
     function showApp() {
+      document.querySelector(".login-avatar").pause();
       document.getElementById("login-screen").style.display = "none";
       document.getElementById("app-shell").style.display = "flex";
+      playAvatar(".brand-avatar");
       document.getElementById("fab-note").style.display = "flex";
       if (window.innerWidth <= 900) {
         document.getElementById("mobile-nav").style.display = "grid";
@@ -801,14 +860,14 @@
       const errEl = document.getElementById("login-err");
       errEl.style.display = "none";
       try {
-        const res = await fetch("/api/auth/verify", {
+        await api("/api/auth/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ pin: pinVal }),
         });
-        if (!res.ok) throw new Error("PIN 码错误，默认是 8888");
+        authRequired = false;
         PIN = pinVal;
-        localStorage.setItem("wb_pin", PIN);
+        storage.set("wb_pin", PIN);
         showApp();
         await loadDashboard();
       } catch (e) {
@@ -827,26 +886,103 @@
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
-    async function loadDashboard(withToast = false) {
+    let syncTimer, activeSync, dashboardTag = "", failures = 0, lastSuccess = 0;
+    const syncBar = document.getElementById("sync-status");
+
+    function syncStatus(message = "", retry = false) {
+      syncBar.hidden = !message;
+      syncBar.querySelector("span").textContent = message;
+      syncBar.querySelector("button").hidden = !retry;
+      if (!DATA) document.getElementById("page-sub").textContent = navigator.onLine ? "等待首次同步" : "暂无本地数据";
+    }
+
+    function snapshotLabel() {
+      return DATA ? " · 上次同步 " + (LAST_REFRESH_AT || DATA.today) : "";
+    }
+
+    function scheduleSync(delay) {
+      clearTimeout(syncTimer);
+      if (authRequired || document.hidden || !navigator.onLine) return;
+      syncTimer = setTimeout(() => loadDashboard(false, true), delay);
+    }
+
+    function editing() {
+      return document.querySelector(".modal-backdrop.open") ||
+        document.getElementById("feishu-webhook-input")?.matches(":focus, [data-dirty]");
+    }
+
+    function loadDashboard(withToast = false, background = false) {
+      clearTimeout(syncTimer);
+      if (authRequired) return;
+      if (!navigator.onLine) {
+        activeSync?.controller.abort();
+        activeSync = null;
+        syncStatus("已离线，联网后自动同步" + snapshotLabel(), true);
+        return;
+      }
+      if (background && editing() && DATA) {
+        if (!syncBar.hidden) syncStatus("编辑结束后自动同步" + snapshotLabel());
+        scheduleSync(5000);
+        return;
+      }
+      if (activeSync && activeSync.revision === revision && Date.now() - activeSync.started < 18000) {
+        activeSync.notify ||= withToast;
+        return activeSync.promise;
+      }
+      activeSync?.controller.abort();
+      const job = {controller: new AbortController(), started: Date.now(), revision, notify: withToast};
+      activeSync = job;
+      job.promise = syncDashboard(job);
+      return job.promise;
+    }
+
+    async function syncDashboard(job) {
+      let delay = 30000;
+      if (!lastSuccess || failures || job.notify) syncStatus("正在同步…" + snapshotLabel());
+      const slow = setTimeout(() => {
+        if (activeSync === job) syncStatus("正在等待服务器响应…" + snapshotLabel());
+      }, 3500);
       try {
-        DATA = await api("/api/dashboard");
-        if (DATA.app_version && DATA.app_version !== CLIENT_VERSION) {
-          if (sessionStorage.getItem("wb_reloaded_ver") !== DATA.app_version) {
-            sessionStorage.setItem("wb_reloaded_ver", DATA.app_version);
-            window.location.replace(window.location.pathname + "?v=" + encodeURIComponent(DATA.app_version));
-            return;
-          }
+        const headers = dashboardTag ? {"If-None-Match": dashboardTag} : {};
+        const result = await api("/api/dashboard", {headers}, job.controller);
+        if (job !== activeSync || job.revision !== revision) return;
+        if (result && editing() && DATA && !job.notify) {
+          delay = 5000;
+          syncStatus("编辑结束后自动同步" + snapshotLabel());
+          return;
         }
         LAST_REFRESH_AT = formatDateTimeHM(new Date());
-        try {
-          localStorage.setItem("wb_cache_data", JSON.stringify(DATA));
-          localStorage.setItem("wb_cache_at", LAST_REFRESH_AT);
-        } catch {}
-        updateBadges();
-        renderCurrentView();
-        if (withToast) showToast("已同步最新数据");
-      } catch (e) {
-        console.error(e);
+        if (result) {
+          if (!result.data?.summary || !Array.isArray(result.data.todos)) throw new Error("数据格式异常");
+          DATA = result.data;
+          REPORT_CACHE = {};
+          updateBadges();
+          renderCurrentView();
+          dashboardTag = result.tag || "";
+          if (!storage.set("wb_cache_data", JSON.stringify(result))) {
+            storage.remove("wb_cache_data");
+            storage.remove("wb_cache_at");
+          }
+        } else {
+          updatePageHeading();
+          if (CURRENT_VIEW === "reports" && !REPORT_CACHE[REPORT_TAB] && !reportRequest) loadReport(REPORT_TAB);
+        }
+        storage.set("wb_cache_at", LAST_REFRESH_AT);
+        lastSuccess = Date.now();
+        failures = 0;
+        syncStatus();
+        if (job.notify) showToast("已同步最新数据");
+      } catch (err) {
+        if (job !== activeSync || authRequired) return;
+        delay = Math.min(60000, 3000 * 2 ** failures++);
+        syncStatus("同步中断，" + delay / 1000 + " 秒后重试" + snapshotLabel(), true);
+        console.warn("同步失败", err);
+      } finally {
+        clearTimeout(slow);
+        if (job === activeSync) {
+          activeSync = null;
+          scheduleSync(delay);
+        }
       }
     }
 
@@ -986,10 +1122,10 @@
       `;
     }
 
-    function renderCurrentView() {
+    function updatePageHeading() {
       if (!DATA) return;
       const titleMap = {
-        dashboard: ["今日总览", `上次刷新：${LAST_REFRESH_AT || DATA.today} · iPhone / Mac 实时同步`],
+        dashboard: ["今日总览", `上次刷新：${LAST_REFRESH_AT || DATA.today}`],
         todos: ["待办", `待完成 ${DATA.summary.urgent_pending} 项 · 刷新于 ${LAST_REFRESH_AT}`],
         after_sales: ["重点客户售后跟进", `跟进中/待处理 ${DATA.summary.after_sales_open} 项 · 刷新于 ${LAST_REFRESH_AT}`],
         customers: ["A / B 类客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed}`],
@@ -1003,6 +1139,11 @@
       document.getElementById("page-title").textContent = t;
       document.getElementById("page-sub").textContent = sub;
 
+    }
+
+    function renderCurrentView() {
+      if (!DATA) return;
+      updatePageHeading();
       const root = document.getElementById("content");
       root.classList.remove("view-bounce");
       void root.offsetWidth;
@@ -1094,7 +1235,7 @@
         <div class="card">
           <div class="card-top">
             <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;">
-              <input type="checkbox" ${t.is_done ? "checked" : ""} onchange="toggleTodo(${t.id}, this.checked)" style="margin-top:3px;width:17px;height:17px;" />
+              <input type="checkbox" ${t.is_done ? "checked" : ""} onchange="toggleTodo(${t.id}, this.checked, this)" style="margin-top:3px;width:17px;height:17px;" />
               <div>
                 <div class="card-title ${t.is_done ? "done" : ""}">${esc(t.title)}</div>
                 <div class="card-meta">
@@ -1399,32 +1540,50 @@
       return `${Number(m.slice(5, 7))}月`;
     }
 
+    let reportRequest;
     async function loadReport(tab) {
+      reportRequest?.abort();
+      const controller = new AbortController();
+      reportRequest = controller;
+      const cache = REPORT_CACHE;
       const params = new URLSearchParams({ view: REPORT_VIEW });
       if (REPORT_VIEW !== "all") params.set("year", REPORT_YEAR);
       if (REPORT_VIEW === "month") params.set("month", REPORT_MONTH);
-      const data = await api(`/api/reports/${tab === "deals" ? "deals" : "payments"}?${params.toString()}`);
-      REPORT_CACHE[tab] = data;
-      renderCurrentView();
+      try {
+        const data = await api(`/api/reports/${tab}?${params}`, {}, controller);
+        if (reportRequest !== controller || cache !== REPORT_CACHE) return;
+        cache[tab] = data;
+        if (CURRENT_VIEW === "reports" && REPORT_TAB === tab) renderCurrentView();
+      } catch (err) {
+        if (reportRequest !== controller || cache !== REPORT_CACHE || CURRENT_VIEW !== "reports" || REPORT_TAB !== tab) return;
+        const empty = document.getElementById("report-loading");
+        if (empty) empty.innerHTML = '报表同步失败 <button class="btn btn-ghost btn-sm" onclick="loadReport(REPORT_TAB)">重试</button>';
+        else showToast(err.message);
+      } finally {
+        if (reportRequest === controller) reportRequest = null;
+      }
     }
 
     function switchReportTab(tab) {
       REPORT_TAB = tab;
-      if (REPORT_CACHE[tab]) renderCurrentView();
-      else loadReport(tab).catch(() => showToast("报表加载失败"));
+      renderCurrentView();
     }
 
+    function resetReports() {
+      REPORT_CACHE = {};
+      renderCurrentView();
+    }
     function changeReportView(view) {
       REPORT_VIEW = view;
-      loadReport(REPORT_TAB).catch(() => showToast("报表加载失败"));
+      resetReports();
     }
     function changeReportYear(year) {
       REPORT_YEAR = year;
-      loadReport(REPORT_TAB).catch(() => showToast("报表加载失败"));
+      resetReports();
     }
     function changeReportMonth(month) {
       REPORT_MONTH = month;
-      loadReport(REPORT_TAB).catch(() => showToast("报表加载失败"));
+      resetReports();
     }
 
     function renderTrend(trend, currentMonth) {
@@ -1482,8 +1641,8 @@
         </div>
       `;
       if (!data) {
-        setTimeout(() => loadReport(tab).catch(() => {}), 0);
-        return `<div class="panel">${tabHtml}<div class="ledger-empty">报表加载中…</div></div>`;
+        loadReport(tab);
+        return `<div class="panel">${tabHtml}<div id="report-loading" class="ledger-empty">报表加载中…</div></div>`;
       }
       const kpis = tab === "deals" ? `
         <div class="report-kpis">
@@ -1681,7 +1840,7 @@
           </div>
           <div class="form-group">
             <label>当 WorkBuddy 推送新审批或待回款任务时，自动转发提醒到你的飞书机器人 Webhook（留空则不转发）</label>
-            <input id="feishu-webhook-input" class="form-control" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." value="${esc(DATA.sync_info.feishu_bot_webhook)}" />
+            <input id="feishu-webhook-input" oninput="this.dataset.dirty=1" class="form-control" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." value="${esc(DATA.sync_info.feishu_bot_webhook)}" />
           </div>
           <button class="btn btn-primary btn-sm" onclick="saveWebhook()">保存配置</button>
         </div>
@@ -1700,11 +1859,18 @@
     function openModal(title, bodyHtml, onSubmit) {
       document.getElementById("modal-title").textContent = title;
       document.getElementById("modal-body").innerHTML = bodyHtml;
-      document.getElementById("modal-submit-btn").onclick = onSubmit;
+      const submit = document.getElementById("modal-submit-btn");
+      submit.onclick = async () => {
+        submit.disabled = true;
+        try { await onSubmit(); }
+        catch (err) { showToast(err.message); }
+        finally { submit.disabled = false; }
+      };
       document.getElementById("modal-backdrop").classList.add("open");
     }
     function closeModal() {
       document.getElementById("modal-backdrop").classList.remove("open");
+      if (!syncBar.hidden) scheduleSync(250);
     }
 
     function openTodoModal() {
@@ -1810,16 +1976,43 @@
       TODO_DASH_GROUP = TODO_DASH_GROUP === key ? null : key;
       renderCurrentView();
     }
-    async function toggleTodo(id, is_done) { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ is_done }) }); await loadDashboard(); }
-    async function deleteTodo(id) { await api(`/api/todos/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
-    async function setAfterSaleStatus(id, status) { await api(`/api/after-sales/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast("状态已更新"); await loadDashboard(); }
-    async function deleteAfterSale(id) { await api(`/api/after-sales/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
-    async function closeCustomer(id) { await api(`/api/customers/${id}/close`, { method: "POST" }); showToast("恭喜成交！已移入归档 🎉"); await loadDashboard(); }
-    async function reopenCustomer(id) { await api(`/api/customers/${id}/reopen`, { method: "POST" }); showToast("已恢复到客户列表"); await loadDashboard(); }
-    async function upgradeCustomer(id) { await api(`/api/customers/${id}/upgrade`, { method: "POST" }); showToast("已升级为 A 类客户 🔥"); await loadDashboard(); }
-    async function deleteCustomer(id) { await api(`/api/customers/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
-    async function toggleApprovalFollow(id, is_followed) { await api(`/api/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ is_followed }) }); showToast(is_followed ? "已标记催办" : "已取消标记"); await loadDashboard(); }
-    async function togglePaymentStatus(id, status) { await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast(status === "paid" ? "已标记回款 ✅" : "已恢复待回款"); await loadDashboard(); }
+    async function runAction(action, rollback) {
+      try { await action(); }
+      catch (err) {
+        rollback?.();
+        showToast(err.message);
+      }
+    }
+    function toggleTodo(id, is_done, box) {
+      return runAction(async () => { await api(`/api/todos/${id}`, { method: "PATCH", body: JSON.stringify({ is_done }) }); await loadDashboard(); }, () => { box.checked = !is_done; });
+    }
+    function deleteTodo(id) {
+      return runAction(async () => { await api(`/api/todos/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
+    }
+    function setAfterSaleStatus(id, status) {
+      return runAction(async () => { await api(`/api/after-sales/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast("状态已更新"); await loadDashboard(); });
+    }
+    function deleteAfterSale(id) {
+      return runAction(async () => { await api(`/api/after-sales/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
+    }
+    function closeCustomer(id) {
+      return runAction(async () => { await api(`/api/customers/${id}/close`, { method: "POST" }); showToast("恭喜成交！已移入归档 🎉"); await loadDashboard(); });
+    }
+    function reopenCustomer(id) {
+      return runAction(async () => { await api(`/api/customers/${id}/reopen`, { method: "POST" }); showToast("已恢复到客户列表"); await loadDashboard(); });
+    }
+    function upgradeCustomer(id) {
+      return runAction(async () => { await api(`/api/customers/${id}/upgrade`, { method: "POST" }); showToast("已升级为 A 类客户 🔥"); await loadDashboard(); });
+    }
+    function deleteCustomer(id) {
+      return runAction(async () => { await api(`/api/customers/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
+    }
+    function toggleApprovalFollow(id, is_followed) {
+      return runAction(async () => { await api(`/api/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ is_followed }) }); showToast(is_followed ? "已标记催办" : "已取消标记"); await loadDashboard(); });
+    }
+    function togglePaymentStatus(id, status) {
+      return runAction(async () => { await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast(status === "paid" ? "已标记回款 ✅" : "已恢复待回款"); await loadDashboard(); });
+    }
     function editPaymentDate(id, current) {
       openModal("设置预计回款时间", `
         <div class="form-group"><label>预计回款时间</label><input id="f-pay-date" class="form-control" type="date" value="${esc(current || "")}" /></div>
@@ -1830,42 +2023,58 @@
         closeModal(); showToast("预计回款时间已更新"); await loadDashboard();
       });
     }
-    async function promoteNote(id) { await api(`/api/tomorrow-notes/${id}/promote`, { method: "POST" }); showToast("已转入待办 ⚡"); await loadDashboard(); }
-    async function deleteNote(id) { await api(`/api/tomorrow-notes/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); }
-    async function saveWebhook() {
+    function promoteNote(id) {
+      return runAction(async () => { await api(`/api/tomorrow-notes/${id}/promote`, { method: "POST" }); showToast("已转入待办 ⚡"); await loadDashboard(); });
+    }
+    function deleteNote(id) {
+      return runAction(async () => { await api(`/api/tomorrow-notes/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
+    }
+    function saveWebhook() { return runAction(saveWebhookSettings); }
+    async function saveWebhookSettings() {
       const val = document.getElementById("feishu-webhook-input").value.trim();
       await api("/api/settings", { method: "POST", body: JSON.stringify({ feishu_bot_webhook: val }) });
+      document.getElementById("feishu-webhook-input")?.removeAttribute("data-dirty");
       showToast("飞书机器人配置已保存"); await loadDashboard();
     }
 
-    // Boot (免密直接进入 + 本地缓存秒开 + 自动刷新)
-    (async function init() {
-      showApp();
-      try {
-        const cached = localStorage.getItem("wb_cache_data");
-        if (cached) {
-          DATA = JSON.parse(cached);
-          LAST_REFRESH_AT = localStorage.getItem("wb_cache_at") || "";
-          updateBadges();
-          renderCurrentView();
-        }
-      } catch {}
-      await loadDashboard();
+    // Restore the last snapshot before starting any network work.
+    showApp();
+    try {
+      const snapshot = JSON.parse(storage.get("wb_cache_data"));
+      const cached = snapshot?.data || snapshot;
+      if (cached?.summary && Array.isArray(cached.todos)) {
+        DATA = cached;
+        dashboardTag = snapshot.tag || "";
+        LAST_REFRESH_AT = storage.get("wb_cache_at") || "";
+        updateBadges();
+        renderCurrentView();
+      }
+    } catch {
+      DATA = null;
+      dashboardTag = "";
+      storage.remove("wb_cache_data");
+    }
 
-      // 每 30 秒静默自动刷新（弹窗打开或后台时跳过）
-      setInterval(() => {
-        if (document.visibilityState === "visible" && !document.querySelector(".modal-backdrop.open")) {
-          loadDashboard(false);
-        }
-      }, 30000);
-
-      // 从其他 App / 标签页切回时立刻自动刷新
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && !document.querySelector(".modal-backdrop.open")) {
-          loadDashboard(false);
-        }
-      });
-    })();
+    function resume() {
+      if (document.hidden) {
+        clearTimeout(syncTimer);
+        return;
+      }
+      if (!failures && !activeSync && syncBar.hidden && Date.now() - lastSuccess < 3000) {
+        scheduleSync(30000);
+        return;
+      }
+      loadDashboard(false, true);
+    }
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", event => { if (event.persisted) resume(); });
+    window.addEventListener("offline", () => loadDashboard());
+    window.addEventListener("online", resume);
+    loadDashboard();
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"})
+        .catch(err => console.warn("离线首页不可用", err));
+    }
   </script>
 </body>
 </html>

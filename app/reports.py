@@ -108,18 +108,19 @@ def _trend(bucket: Dict[str, Dict[str, float]], start_month: str, months: int = 
     ]
 
 
-def deal_report(view: str = "all", year: Optional[str] = None, month: Optional[str] = None) -> Dict:
+def deal_report(view: str = "all", year: Optional[str] = None, month: Optional[str] = None, *, rows: Optional[List[Dict]] = None) -> Dict:
     """未成交客户数据报表台账。"""
     today = date.today().isoformat()
     current_month = today[:7]
-    with db_cursor() as cur:
-        rows = [
-            dict(r)
-            for r in cur.execute(
-                "SELECT id, category, name, phone, apartment_name, unit_count, expected_amount, expected_deal_date, created_at "
-                "FROM customers WHERE is_closed = 0 ORDER BY expected_deal_date, id DESC"
-            ).fetchall()
-        ]
+    if rows is None:
+        with db_cursor() as cur:
+            rows = [
+                dict(r)
+                for r in cur.execute(
+                    "SELECT id, category, name, phone, apartment_name, unit_count, expected_amount, expected_deal_date, created_at "
+                    "FROM customers WHERE is_closed = 0 ORDER BY expected_deal_date, id DESC"
+                ).fetchall()
+            ]
 
     items = []
     excluded_count = 0
@@ -171,18 +172,19 @@ def deal_report(view: str = "all", year: Optional[str] = None, month: Optional[s
     }
 
 
-def payment_report(view: str = "all", year: Optional[str] = None, month: Optional[str] = None) -> Dict:
+def payment_report(view: str = "all", year: Optional[str] = None, month: Optional[str] = None, *, rows: Optional[List[Dict]] = None) -> Dict:
     """已成交客户回款数据报表台账（未回款部分）。"""
     today = date.today().isoformat()
     current_month = today[:7]
-    with db_cursor() as cur:
-        rows = [
-            dict(r)
-            for r in cur.execute(
-                "SELECT id, customer_name, task_title, amount, due_date, expected_pay_date, status, assignee, note "
-                "FROM payment_tasks WHERE status != 'paid' ORDER BY expected_pay_date, id DESC"
-            ).fetchall()
-        ]
+    if rows is None:
+        with db_cursor() as cur:
+            rows = [
+                dict(r)
+                for r in cur.execute(
+                    "SELECT id, customer_name, task_title, amount, due_date, expected_pay_date, status, assignee, note "
+                    "FROM payment_tasks WHERE status != 'paid' ORDER BY expected_pay_date, id DESC"
+                ).fetchall()
+            ]
 
     items = []
     for r in rows:

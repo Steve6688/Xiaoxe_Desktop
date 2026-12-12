@@ -1,3 +1,4 @@
+import hashlib
 import os
 from collections import defaultdict
 from datetime import datetime
@@ -8,7 +9,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -18,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261210-2352"
+APP_VERSION = "20261212-01"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -298,34 +299,54 @@ def sync_due_follow_ups() -> int:
     """把到期的客户待跟进事项转成待办，每条只生成一次。"""
     today = today_str()
     with db_cursor() as cur:
-        due = cur.execute(
-            "SELECT * FROM follow_up_tasks WHERE is_synced = 0 AND target_date <= ? ORDER BY target_date, id",
-            (today,),
-        ).fetchall()
-        ts = now_iso()
-        for item in due:
-            title = f"【客户跟进】{item['customer_name'] or '客户'}：{item['content']}"
-            note = f"来源：客户待跟进事项 · {item['apartment_name'] or '未填公寓'} · 原定 {item['target_date']}"
-            cur.execute(
-                "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, 'medium', 0, ?, ?, ?, ?)",
-                (title, item["target_date"], note, ts, ts),
-            )
-            cur.execute("UPDATE follow_up_tasks SET is_synced = 1, synced_at = ? WHERE id = ?", (ts, item["id"]))
-    return len(due)
+        return _sync_due(cur, today)
+
+
+def _sync_due(cur, today):
+    synced = 0
+    due = cur.execute(
+        "SELECT * FROM follow_up_tasks WHERE is_synced = 0 AND target_date <= ? ORDER BY target_date, id",
+        (today,),
+    ).fetchall()
+    ts = now_iso()
+    for item in due:
+        # Claim in the same transaction as the insert, including concurrent mobile refreshes.
+        cur.execute("UPDATE follow_up_tasks SET is_synced = 1, synced_at = ? WHERE id = ? AND is_synced = 0", (ts, item["id"]))
+        if not cur.rowcount:
+            continue
+        synced += 1
+        title = f"【客户跟进】{item['customer_name'] or '客户'}：{item['content']}"
+        note = f"来源：客户待跟进事项 · {item['apartment_name'] or '未填公寓'} · 原定 {item['target_date']}"
+        cur.execute(
+            "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, 'medium', 0, ?, ?, ?, ?)",
+            (title, item["target_date"], note, ts, ts),
+        )
+    return synced
 
 
 # ==================== Dashboard ====================
 
 
 @app.get("/api/dashboard", tags=["总览"], dependencies=[Depends(verify_auth)])
-def get_dashboard():
+def get_dashboard(if_none_match: Optional[str] = Header(default=None)):
+    response = JSONResponse(_dashboard_data())
+    tag = 'W/"' + hashlib.sha256(response.body).hexdigest() + '"'
+    headers = {"ETag": tag, "Cache-Control": "private, no-store"}
+    if if_none_match == tag:
+        return Response(status_code=304, headers=headers)
+    response.headers.update(headers)
+    return response
+
+
+def _dashboard_data():
     today = today_str()
-    sync_due_follow_ups()
     with db_cursor() as cur:
+        _sync_due(cur, today)
         todos = [dict(r) for r in cur.execute("SELECT * FROM urgent_todos ORDER BY is_done ASC, CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC").fetchall()]
         after_sales = [dict(r) for r in cur.execute("SELECT * FROM after_sales ORDER BY CASE status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END, id DESC").fetchall()]
-        customers_a = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE category='A' AND is_closed=0 ORDER BY id DESC").fetchall()]
-        customers_b = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE category='B' AND is_closed=0 ORDER BY id DESC").fetchall()]
+        active = cur.execute("SELECT * FROM customers WHERE is_closed=0 ORDER BY id DESC").fetchall()
+        customers_a = [r for r in active if r["category"] == "A"]
+        customers_b = [r for r in active if r["category"] == "B"]
         customers_closed = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE is_closed=1 ORDER BY closed_at DESC, id DESC").fetchall()]
         approvals = [dict(r) for r in cur.execute("SELECT * FROM approvals ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, submitted_at DESC, id DESC").fetchall()]
         payment_tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC, id DESC").fetchall()]
@@ -365,8 +386,8 @@ def get_dashboard():
 
     due_notes = [n for n in tomorrow_notes if not n["is_done"] and not n["is_promoted"] and n["target_date"] <= today]
 
-    deal_data = deal_report()
-    payment_data = payment_report()
+    deal_data = deal_report(rows=active)
+    payment_data = payment_report(rows=[r for r in payment_tasks if r["status"] != "paid"])
 
     return {
         "app_version": APP_VERSION,
@@ -1008,6 +1029,17 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 NO_CACHE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
 
 
+# Changing the HTML also changes the worker script, triggering a new shell install.
+SHELL_ID = hashlib.sha256((STATIC_DIR / "index.html").read_bytes()).hexdigest()[:20]
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    script = (STATIC_DIR / "sw.js").read_text(encoding="utf-8")
+    return Response(f'const SHELL_ID = "{SHELL_ID}";\n' + script,
+                    media_type="application/javascript", headers=NO_CACHE_HEADERS)
+
+
 @app.get("/manifest.json", include_in_schema=False)
 def manifest():
     return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
@@ -1015,4 +1047,8 @@ def manifest():
 
 @app.get("/", include_in_schema=False)
 def index():
-    return FileResponse(STATIC_DIR / "index.html", headers=NO_CACHE_HEADERS)
+    # LAN HTTP clients cannot register a worker. Permit browser reuse of the public shell only.
+    return FileResponse(STATIC_DIR / "index.html", headers={
+        "Cache-Control": "private, max-age=300, stale-while-revalidate=604800, stale-if-error=604800",
+        "X-Workbench-Shell": SHELL_ID,
+    })
