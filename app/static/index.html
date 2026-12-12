@@ -302,13 +302,6 @@
     .report-section-title { font-size: 13.5px; font-weight: 700; margin: 16px 0 8px; display: flex; align-items: center; gap: 7px; }
     .report-note { font-size: 12px; color: var(--text-3); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 
-    /* Due Alert Banner */
-    .due-banner {
-      background: var(--warning-soft); border: 1px solid var(--warning);
-      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px;
-    }
-    .due-banner-title { font-weight: 700; color: var(--warning); margin-bottom: 8px; font-size: 13px; }
-
     /* Sub-tabs */
     .sub-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     .sub-tab {
@@ -355,7 +348,7 @@
     .priority-option.active[data-priority="low"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
     .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
-    /* Floating Quick Note Button */
+    /* Desktop quick entry */
     .fab {
       position: fixed; right: 20px; bottom: 24px; z-index: 400;
       background: var(--primary); color: #fff; border: none;
@@ -364,6 +357,29 @@
       display: flex; align-items: center; gap: 6px;
     }
 
+    .fab kbd { padding:1px 5px; border:1px solid #ffffff88; border-radius:5px; font-size:12px }
+    .capture {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      position:relative; justify-self:center; align-self:center; width:min(58px,100%); height:54px;
+      border:0; border-radius:18px; font-size:12px; font-weight:650; cursor:pointer;
+      color:white; background:linear-gradient(145deg,#7571ed,#4641bc);
+      box-shadow:0 4px 12px #514cc440,inset 0 1px 0 #ffffff55;
+      transition:transform .16s ease;
+    }
+    .capture svg { width:24px; height:24px }
+    .capture:active { transform:scale(.94) }
+    #f-title { padding:13px; font-size:16px }
+    .quick-dates { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:8px; margin:12px 0 }
+    .quick-dates button { border-radius:10px; border:1px solid var(--border); padding:0 13px; background:var(--surface); cursor:pointer }
+    .quick-dates button[aria-pressed=true] { background:var(--primary-soft); border-color:var(--primary); color:var(--primary); font-weight:600 }
+    .quick-dates input { min-width:0; min-height:42px; padding:6px }
+    .todo-note { margin-top:12px }
+    .todo-note summary { cursor:pointer; font-size:14px; color:var(--text-2); padding:6px 0 }
+    @media(max-width:900px) {
+      .fab { display:none }
+      .modal-backdrop:has(#f-title) { top:var(--visible-top,0); height:var(--visible-height,100dvh); bottom:auto }
+      .modal:has(#f-title) { max-height:96% }
+    }
     /* Mobile navigation */
     .mobile-nav {
       display:none; position:fixed; left:14px; right:14px; bottom:calc(10px + var(--safe-bottom));
@@ -444,7 +460,6 @@
       .ledger-table td, .ledger-table th { padding: 8px; }
       .trend-bar-wrap { flex: 0 0 46px; }
       .mobile-nav { display: grid; }
-      .fab { bottom: calc(96px + var(--safe-bottom)); right: 16px; padding: 12px 18px; font-size: 14.5px; }
     }
     @media (max-width: 560px) {
       .todo-groups, .todo-group-summary { grid-template-columns: 1fr; }
@@ -534,7 +549,6 @@
       .topbar-actions span { display:none }
       .topbar h2 { font-size:21px }
       .topbar-sub { font-size:11.5px }
-      .fab { padding:10px 14px; bottom:calc(88px + var(--safe-bottom)); font-size:13px }
       .panel-header .btn { min-height:36px }
 
       dialog { width:100%; max-width:none; margin:auto 0 0; border-radius:24px 24px 0 0; padding:20px 18px calc(22px + var(--safe-bottom)) }
@@ -639,15 +653,6 @@
         </span>
         <span class="badge" id="nav-badge-pay">0</span>
       </div>
-      <div class="nav-item" data-view="notes" onclick="switchView('notes')">
-        <span class="nav-label">
-          <span class="nav-icon" style="background:#f5f3ff;color:#8b5cf6;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg>
-          </span>
-          <span>待办速记</span>
-        </span>
-        <span class="badge" id="nav-badge-notes">0</span>
-      </div>
       <div class="nav-item" data-view="reports" onclick="switchView('reports')">
         <span class="nav-label">
           <span class="nav-icon" style="background:#eef2ff;color:#4f46e5;">
@@ -700,8 +705,8 @@
     </main>
   </div>
 
-  <!-- Floating Quick Note Button -->
-  <button class="fab" id="fab-note" style="display:none;" onclick="openNoteModal()">＋ 待办速记</button>
+  <!-- Desktop quick entry -->
+  <button class="fab" id="desktop-todo" style="display:none;" onclick="openTodoModal()" title="记待办 (N)">＋ 记待办 <kbd>N</kbd></button>
 
   <!-- iPhone Bottom Tab Bar -->
   <nav class="mobile-nav" id="mobile-nav" style="display:none;">
@@ -729,14 +734,14 @@
       set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
       remove(key) { try { localStorage.removeItem(key); } catch {} },
     };
-    const MOBILE_VIEWS = ["dashboard", "todos", "customers", "approvals", "more"];
+    const MOBILE_VIEWS = ["dashboard", "todos", "customers", "more"];
+    const DOCK_ITEMS = ["dashboard","todos","capture","customers","more"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
       after_sales: `<span class="nav-icon" style="background:rgba(249,115,22,0.14);color:#f97316;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg></span>`,
       customers: `<span class="nav-icon" style="background:rgba(236,72,153,0.14);color:#ec4899;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10.5c0 5.5-7 10-7 10Z" fill="currentColor" fill-opacity=".18"/></svg></span>`,
       approvals: `<span class="nav-icon" style="background:rgba(234,179,8,0.14);color:#eab308;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" fill="currentColor" fill-opacity=".15"/><rect x="9" y="3" width="6" height="4" rx="1.5"/><path d="M9 12h6M9 16h4"/></svg></span>`,
       payments: `<span class="nav-icon" style="background:rgba(16,185,129,0.14);color:#10b981;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9.5 9.5L12 12l2.5-2.5M9 13h6M9 16h6M12 12v5"/></svg></span>`,
-      notes: `<span class="nav-icon" style="background:rgba(139,92,246,0.14);color:#8b5cf6;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity=".2"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9L18 15z"/></svg></span>`,
     };
     let PIN = storage.get("wb_pin") || "";
     let DATA = null;
@@ -868,7 +873,7 @@
       document.getElementById("login-screen").style.display = "flex";
       playAvatar(".login-avatar");
       document.getElementById("app-shell").style.display = "none";
-      document.getElementById("fab-note").style.display = "none";
+      document.getElementById("desktop-todo").style.display = "none";
       document.getElementById("mobile-nav").style.display = "none";
     }
 
@@ -877,7 +882,7 @@
       document.getElementById("login-screen").style.display = "none";
       document.getElementById("app-shell").style.display = "flex";
       playAvatar(".brand-avatar");
-      document.getElementById("fab-note").style.display = "flex";
+      document.getElementById("desktop-todo").style.display = "";
       document.getElementById("mobile-nav").style.display = "";
     }
 
@@ -1020,16 +1025,16 @@
       document.getElementById("nav-badge-cust").textContent = s.customers_a + s.customers_b;
       document.getElementById("nav-badge-appr").textContent = s.approvals_pending;
       document.getElementById("nav-badge-pay").textContent = s.payments_pending;
-      document.getElementById("nav-badge-notes").textContent = s.due_notes_count;
     }
 
     const launcher = document.getElementById("launcher");
-    const names = {dashboard:"总览", todos:"待办", customers:"客户", approvals:"审批", payments:"回款", after_sales:"售后", notes:"速记", reports:"报表", settings:"设置", more:"更多"};
+    const names = {dashboard:"总览", todos:"待办", customers:"客户", approvals:"审批", payments:"回款", after_sales:"售后", reports:"报表", settings:"设置", more:"更多"};
     const positions = {};
     const dock = document.getElementById("mobile-nav");
     const symbol = key => document.querySelector('.nav-item[data-view="'+key+'"] svg')?.outerHTML ||
       '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-    dock.insertAdjacentHTML("beforeend", MOBILE_VIEWS.map(key =>
+    dock.insertAdjacentHTML("beforeend", DOCK_ITEMS.map(key => key === "capture" ?
+      `<button class="capture" id="quick-todo" onclick="openTodoModal()" aria-label="记待办"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>记待办</button>` :
       `<button class="mobile-tab" data-view="${key}" onclick="switchView('${key}')"><span class="mobile-tab-icon">${symbol(key)}</span>${names[key]}</button>`
     ).join(""));
     document.querySelectorAll(".nav-item").forEach(el => {
@@ -1046,7 +1051,7 @@
         if (active) el.setAttribute("aria-current","page");
         else el.removeAttribute("aria-current");
       });
-      document.getElementById("mobile-nav-pill").style.transform = `translateX(${100 * MOBILE_VIEWS.indexOf(tab)}%)`;
+      document.getElementById("mobile-nav-pill").style.transform = `translateX(${100 * DOCK_ITEMS.indexOf(tab)}%)`;
     }
     markNavigation();
 
@@ -1090,7 +1095,7 @@
     function showLauncher(mode) {
       const search = mode === "search";
       const create = mode === "create";
-      const keys = create ? ["todos","customers","after_sales","notes"] : ["payments","after_sales","notes","reports","settings"];
+      const keys = create ? ["todos","customers","after_sales"] : ["approvals","payments","after_sales","reports","settings"];
       launcher.innerHTML = `<header><strong id="launcher-title">${search ? "搜索工作台" : create ? "快速新增" : "更多功能"}</strong>
         <button class="btn btn-ghost" aria-label="关闭" onclick="launcher.close()">×</button></header>` +
         (search ? `<input type="search" autocomplete="off" id="lookup" aria-label="搜索记录" class="form-control" placeholder="姓名、手机号、项目或任务关键词" autofocus>
@@ -1099,7 +1104,7 @@
       launcher.querySelectorAll("[data-key]").forEach(btn => btn.onclick = () => {
         launcher.close();
         const key = btn.dataset.key;
-        if (create) ({todos:openTodoModal,customers:()=>openCustomerModal(),notes:openNoteModal,after_sales:openAfterSaleModal})[key]();
+        if (create) ({todos:openTodoModal,customers:()=>openCustomerModal(),after_sales:openAfterSaleModal})[key]();
         else switchView(key);
       });
       launcher.showModal();
@@ -1121,6 +1126,12 @@
         if (e.key === "Escape") dismissModal();
         return;
       }
+      if (e.key.toLowerCase() === "n" && !e.isComposing && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
+          !e.target.closest("input,textarea,select,[contenteditable]")) {
+        e.preventDefault();
+        openTodoModal();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         showLauncher("search");
@@ -1133,7 +1144,7 @@
       const clean = s => s.toLowerCase().replace(/[\s-]/g,"");
       const query = clean(value);
       if (!query || !DATA) {
-        matches.textContent = DATA ? "可搜索客户、待办、审批、回款、售后和速记" : "暂无数据，请等待同步";
+        matches.textContent = DATA ? "可搜索客户、待办、审批、回款和售后" : "暂无数据，请等待同步";
         return;
       }
       const sources = [
@@ -1142,7 +1153,6 @@
         ["after_sales",DATA.after_sales,["apartment_name","contact_name","phone","issue"]],
         ["approvals",DATA.approvals,["title","approval_type","apartment_name","detail"]],
         ["payments",DATA.payment_tasks,["customer_name","task_title","note","amount"]],
-        ["notes",DATA.tomorrow_notes,["content","note","target_date"]]
       ];
       const results = [];
       for (const [view, rows, fields] of sources) {
@@ -1228,7 +1238,6 @@
         approvals: ["飞书审批", `按飞书审批类别分类 · 最近推送：${formatDateTimeHM(DATA.sync_info.last_approval_sync)}`],
         payments: ["客户回款", `最近推送：${formatDateTimeHM(DATA.sync_info.last_payment_sync)}`],
         reports: ["数据报表台账", "未成交客户预计成交金额 · 已成交客户预计回款金额"],
-        notes: ["待办速记", "随手记下待办，可一键转入待办"],
         settings: ["系统设置", "飞书推送配置与接口说明"],
       };
       const [t, sub] = titleMap[CURRENT_VIEW] || ["工作台", ""];
@@ -1249,7 +1258,6 @@
       else if (CURRENT_VIEW === "approvals") root.innerHTML = renderApprovalsView();
       else if (CURRENT_VIEW === "payments") root.innerHTML = renderApprovalsView();
       else if (CURRENT_VIEW === "reports") root.innerHTML = renderReportsPanel();
-      else if (CURRENT_VIEW === "notes") root.innerHTML = renderNotesPanel();
       else if (CURRENT_VIEW === "settings") root.innerHTML = renderSettingsPanel();
     }
 
@@ -1267,22 +1275,6 @@
 
     function renderDashboard() {
       const s = DATA.summary;
-      const dueHtml = DATA.due_notes.length
-        ? `<div class="due-banner">
-            <div class="due-banner-title">⏰ 今日到期待办速记（${DATA.due_notes.length} 条）</div>
-            <div class="list">
-              ${DATA.due_notes.map(n => `
-                <div class="card" style="background:var(--surface)">
-                  <div class="card-top">
-                    <div class="card-title">${esc(n.content)}</div>
-                    <button class="btn btn-primary btn-sm" onclick="promoteNote(${n.id})">转入待办</button>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          </div>`
-        : "";
-
       return `
         <section class="forecast" aria-label="本月业务预测">
           <svg viewBox="0 0 520 180" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
@@ -1314,7 +1306,6 @@
           ${[["todos","待办",s.urgent_pending],["approvals","待审批",s.approvals_pending],["payments","待回款",s.payments_pending],["customers","A 类客户",s.customers_a]].map(([key,label,count])=>
             `<button onclick="openMetric('${key}')">${ICONS[key]}<span>${label}</span><strong>${count}</strong></button>`).join("")}
         </div>
-        ${dueHtml}
         <div class="dash-grid">
           <div>
             ${renderTodosPanel(true)}
@@ -1581,43 +1572,6 @@
                   </div>
                 </div>
               `).join("")}
-            </div>
-          `}
-        </div>
-      `;
-    }
-
-    function renderNotesPanel() {
-      return `
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">${ICONS.notes}<span>待办速记</span></div>
-            <button class="btn btn-primary btn-sm" onclick="openNoteModal()">＋ 记一条</button>
-          </div>
-          ${DATA.tomorrow_notes.length === 0 ? `<div class="empty">暂无速记，点击右下角「＋ 待办速记」随时记录</div>` : `
-            <div class="list">
-              ${DATA.tomorrow_notes.map(n => {
-                const isDue = !n.is_done && !n.is_promoted && n.target_date <= DATA.today;
-                return `
-                  <div id="notes-${n.id}" class="card" style="${isDue ? "border-color:var(--warning);" : ""}">
-                    <div class="card-top" style="align-items:flex-start;">
-                      <div style="flex:1;min-width:0;">
-                        <div class="card-title ${n.is_done ? "done" : ""}">${esc(n.content)}</div>
-                        <div class="card-meta">
-                          ${priorityBadge(n.priority)}
-                          ${n.target_date ? `<span>📅 ${esc(n.target_date)}</span>` : ""}
-                        </div>
-                        ${n.note ? `<div class="card-desc">${esc(n.note)}</div>` : ""}
-                      </div>
-                      ${isDue ? `<span class="badge badge-warning">今日到期</span>` : n.is_promoted ? `<span class="badge badge-success">已转待办</span>` : ""}
-                    </div>
-                    <div class="card-actions">
-                      ${!n.is_promoted && !n.is_done ? `<button class="btn btn-primary btn-sm" onclick="promoteNote(${n.id})">⚡ 一键转入待办</button>` : ""}
-                      <button class="btn btn-ghost btn-sm" onclick="deleteNote(${n.id})">删除</button>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
             </div>
           `}
         </div>
@@ -1960,10 +1914,20 @@
     function openContextualAdd() {
       if (CURRENT_VIEW === "after_sales") openAfterSaleModal();
       else if (CURRENT_VIEW === "customers") openCustomerModal(CUSTOMER_SUBTAB === "B" ? "B" : "A");
-      else if (CURRENT_VIEW === "notes") openNoteModal();
       else if (CURRENT_VIEW === "todos") openTodoModal();
       else showLauncher("create");
     }
+
+    // Keep the composer above the on-screen keyboard on mobile Safari.
+    function fitComposer() {
+      const viewport = window.visualViewport;
+      if (!viewport || !document.getElementById("f-title")) return;
+      const backdrop = document.getElementById("modal-backdrop");
+      backdrop.style.setProperty("--visible-top", viewport.offsetTop + "px");
+      backdrop.style.setProperty("--visible-height", viewport.height + "px");
+    }
+    window.visualViewport?.addEventListener("resize", fitComposer);
+    window.visualViewport?.addEventListener("scroll", fitComposer);
 
     let modalDirty = false;
     let modalOpener;
@@ -1981,7 +1945,7 @@
       const submit = document.getElementById("modal-submit-btn");
       submit.disabled = false;
       submit.textContent = "保存";
-      for (const id of ["app-shell","fab-note","mobile-nav"]) document.getElementById(id).inert = true;
+      for (const id of ["app-shell","desktop-todo","mobile-nav"]) document.getElementById(id).inert = true;
       const save = async () => {
         submit.disabled = true;
         submit.textContent = "保存中…";
@@ -2002,7 +1966,7 @@
     function closeModal() {
       document.getElementById("modal-backdrop").classList.remove("open");
       document.getElementById("modal-body").replaceChildren();
-      for (const id of ["app-shell","fab-note","mobile-nav"]) document.getElementById(id).inert = false;
+      for (const id of ["app-shell","desktop-todo","mobile-nav"]) document.getElementById(id).inert = false;
       modalOpener?.focus({preventScroll:true});
       if (!syncBar.hidden) scheduleSync(250);
     }
@@ -2010,22 +1974,57 @@
     function openTodoModal(id) {
       const todo = id ? DATA.todos.find(item => item.id === id) : null;
       if (id && !todo) return showToast("记录已更新，请刷新后再试");
-      openModal(todo ? "编辑待办" : "新增待办", `
-        <div class="form-group"><label for="f-title">待办内容</label><input id="f-title" class="form-control" value="${esc(todo?.title)}" placeholder="例如：给星辰公寓发报价单" /></div>
-        <div class="form-group"><label>优先级</label>${priorityPicker(todo?.priority || "high")}</div>
-        <div class="form-group"><label for="f-due">截止日期</label><input type="date" id="f-due" class="form-control" value="${esc(todo ? todo.due_date : DATA?.today)}"></div>
-        <div class="form-group"><label for="f-note">备注</label><textarea id="f-note" class="form-control" placeholder="补充说明（选填）">${esc(todo?.note)}</textarea></div>
+      const localDate = offset => {
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+      };
+      openModal(todo ? "编辑待办" : "记待办", `
+        <input id="f-title" class="form-control" aria-label="待办内容" enterkeyhint="done"
+          autocomplete="off" value="${esc(todo?.title)}" placeholder="要做什么？输入后回车保存" />
+        <div class="quick-dates">
+          <button type="button" data-date="${localDate(0)}">今天</button>
+          <button type="button" data-date="${localDate(1)}">明天</button>
+          <input type="date" id="f-due" class="form-control" aria-label="截止日期" value="${esc(todo ? todo.due_date : localDate(0))}">
+        </div>
+        ${priorityPicker(todo?.priority || "high")}
+        <details class="todo-note" ${todo ? "open" : ""}>
+          <summary>备注</summary>
+          <textarea id="f-note" class="form-control" aria-label="备注" placeholder="补充说明（选填）">${esc(todo?.note)}</textarea>
+        </details>
       `, async () => {
-        const title = document.getElementById("f-title").value.trim();
-        const due_date = document.getElementById("f-due").value;
-        const note = document.getElementById("f-note").value;
+        const title = input.value.trim();
+        const note = document.getElementById("f-note").value.trim();
+        if (!title && !note) {
+          input.focus();
+          return showToast("先写一条待办吧");
+        }
+        const priority = selectedPriority();
         await api(todo ? `/api/todos/${id}` : "/api/todos", {
-          method:todo ? "PATCH" : "POST", body:JSON.stringify({title,priority:selectedPriority(),note,due_date})
+          method:todo ? "PATCH" : "POST", body:JSON.stringify({title,priority,note,due_date:due.value})
         });
+        TODO_GROUPS_OPEN[priority] = true;
+        if (TODO_DASH_GROUP && TODO_DASH_GROUP !== priority) TODO_DASH_GROUP = null;
         closeModal();
-        showToast(todo ? "待办已更新" : "已添加待办");
+        showToast(todo ? "待办已更新" : "已加入待办");
         await loadDashboard();
       });
+      fitComposer();
+      const input = document.getElementById("f-title");
+      const due = document.getElementById("f-due");
+      const chips = document.querySelectorAll(".quick-dates button");
+      due.onchange = () => chips.forEach(btn => btn.setAttribute("aria-pressed",btn.dataset.date === due.value));
+      due.onchange();
+      chips.forEach(btn => btn.onclick = () => {
+        due.value = btn.dataset.date;
+        modalDirty = true;
+        due.onchange();
+      });
+      input.onkeydown = e => {
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.repeat) return;
+        e.preventDefault();
+        document.getElementById("modal-submit-btn").click();
+      };
     }
 
     function openAfterSaleModal() {
@@ -2096,21 +2095,6 @@
       });
     }
 
-    function openNoteModal() {
-      const d = new Date();
-      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      openModal("待办速记", `
-        <div class="form-group"><label>待办内容</label><input id="f-content" class="form-control" placeholder="例如：给星辰公寓王总发报价单（选填）" /></div>
-        <div class="form-group"><label>优先级</label>${priorityPicker("high")}</div>
-        <div class="form-group"><label>备注</label><textarea id="f-note" class="form-control" placeholder="补充说明（选填）"></textarea></div>
-        <div class="form-group"><label>提醒日期</label><input id="f-date" type="date" class="form-control" value="${today}" /></div>
-      `, async () => {
-        const content = document.getElementById("f-content").value.trim();
-        await api("/api/tomorrow-notes", { method: "POST", body: JSON.stringify({ content, priority: selectedPriority(), note: document.getElementById("f-note").value, target_date: document.getElementById("f-date").value }) });
-        closeModal(); showToast("已保存速记"); await loadDashboard();
-      });
-    }
-
     function toggleTodoGroup(key) {
       TODO_GROUPS_OPEN[key] = !TODO_GROUPS_OPEN[key];
       renderCurrentView();
@@ -2169,13 +2153,6 @@
         closeModal(); showToast("预计回款时间已更新"); await loadDashboard();
       });
     }
-    function promoteNote(id) {
-      return runAction(async () => { await api(`/api/tomorrow-notes/${id}/promote`, { method: "POST" }); showToast("已转入待办 ⚡"); await loadDashboard(); });
-    }
-    function deleteNote(id) {
-      if (!confirm("确定删除这条速记？删除后无法恢复。")) return;
-      return runAction(async () => { await api(`/api/tomorrow-notes/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
-    }
     function saveWebhook() { return runAction(saveWebhookSettings); }
     async function saveWebhookSettings() {
       const val = document.getElementById("feishu-webhook-input").value.trim();
@@ -2231,6 +2208,7 @@
         if (["all","year","month"].includes(state.filter)) REPORT_VIEW = state.filter;
         REPORT_YEAR = state.year;
         REPORT_MONTH = state.month;
+        if (state.view === "notes") state.view = "todos";
         if (Object.hasOwn(names,state.view) && state.view !== "more") switchView(state.view);
         window.scrollTo(0,state.y);
         showToast("工作台已更新");

@@ -212,6 +212,7 @@ def init_db():
                 ("expected_pay_date", "TEXT DEFAULT ''"),
             ],
             "tomorrow_notes": [
+                ("todo_id", "INTEGER"),
                 ("priority", "TEXT NOT NULL DEFAULT 'high'"),
                 ("note", "TEXT NOT NULL DEFAULT ''"),
             ],

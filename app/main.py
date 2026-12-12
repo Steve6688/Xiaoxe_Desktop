@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261212-03"
+APP_VERSION = "20261212-04"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -46,6 +46,8 @@ app.add_middleware(
 def on_startup():
     init_db()
     seed_demo_data()
+    with db_cursor() as cur:
+        _merge_notes(cur)
     sync_due_follow_ups()
 
 
@@ -229,7 +231,6 @@ def get_widget_data():
         cust_a_cnt = cur.execute("SELECT COUNT(*) AS c FROM customers WHERE category='A' AND is_closed=0").fetchone()["c"]
         appr_cnt = cur.execute("SELECT COUNT(*) AS c FROM approvals WHERE status='pending'").fetchone()["c"]
         pay_cnt = cur.execute("SELECT COUNT(*) AS c FROM payment_tasks WHERE status='pending'").fetchone()["c"]
-        due_cnt = cur.execute("SELECT COUNT(*) AS c FROM tomorrow_notes WHERE is_done=0 AND is_promoted=0 AND target_date <= ?", (today,)).fetchone()["c"]
         top_payments = [dict(r) for r in cur.execute("SELECT customer_name, task_title, amount FROM payment_tasks WHERE status='pending' ORDER BY due_date ASC, id DESC LIMIT 3").fetchall()]
         top_approvals = [dict(r) for r in cur.execute("SELECT title, approval_type FROM approvals WHERE status='pending' ORDER BY submitted_at DESC, id DESC LIMIT 3").fetchall()]
     return {
@@ -241,7 +242,7 @@ def get_widget_data():
             "payments": pay_cnt,
             "customers_a": cust_a_cnt,
             "after_sales": after_cnt,
-            "due_notes": due_cnt,
+            "due_notes": 0,
         },
         "top_todos": [t["title"] for t in todos[:15]],
         "top_todo_items": [{"id": t["id"], "title": t["title"], "priority": t["priority"]} for t in todos[:15]],
@@ -342,6 +343,7 @@ def _dashboard_data():
     today = today_str()
     with db_cursor() as cur:
         _sync_due(cur, today)
+        _merge_notes(cur)
         todos = [dict(r) for r in cur.execute("SELECT * FROM urgent_todos ORDER BY is_done ASC, CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, id DESC").fetchall()]
         after_sales = [dict(r) for r in cur.execute("SELECT * FROM after_sales ORDER BY CASE status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END, id DESC").fetchall()]
         active = cur.execute("SELECT * FROM customers WHERE is_closed=0 ORDER BY id DESC").fetchall()
@@ -350,7 +352,6 @@ def _dashboard_data():
         customers_closed = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE is_closed=1 ORDER BY closed_at DESC, id DESC").fetchall()]
         approvals = [dict(r) for r in cur.execute("SELECT * FROM approvals ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, submitted_at DESC, id DESC").fetchall()]
         payment_tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC, id DESC").fetchall()]
-        tomorrow_notes = [dict(r) for r in cur.execute("SELECT * FROM tomorrow_notes ORDER BY is_done ASC, target_date ASC, id DESC").fetchall()]
         settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM app_settings").fetchall()}
 
     # Group approvals by approval_type (飞书审批类别)
@@ -384,8 +385,6 @@ def _dashboard_data():
     ]
     payment_groups.sort(key=lambda g: (-g["pending_count"], g["customer_name"]))
 
-    due_notes = [n for n in tomorrow_notes if not n["is_done"] and not n["is_promoted"] and n["target_date"] <= today]
-
     deal_data = deal_report(rows=active)
     payment_data = payment_report(rows=[r for r in payment_tasks if r["status"] != "paid"])
 
@@ -400,7 +399,7 @@ def _dashboard_data():
             "customers_closed": len(customers_closed),
             "approvals_pending": sum(1 for x in approvals if x["status"] == "pending"),
             "payments_pending": sum(1 for x in payment_tasks if x["status"] == "pending"),
-            "due_notes_count": len(due_notes),
+            "due_notes_count": 0,
             "expected_deal_amount": deal_data["current_month_amount"],
             "expected_deal_overdue": deal_data["overdue_amount"],
             "expected_payment_amount": payment_data["current_month_amount"],
@@ -415,8 +414,8 @@ def _dashboard_data():
         "approval_groups": approval_groups,
         "payment_tasks": payment_tasks,
         "payment_groups": payment_groups,
-        "tomorrow_notes": tomorrow_notes,
-        "due_notes": due_notes,
+        "tomorrow_notes": [],  # Legacy clients still read these fields.
+        "due_notes": [],
         "report_summary": {
             "deal": {
                 "current_month_amount": deal_data["current_month_amount"],
@@ -488,6 +487,7 @@ def update_todo(todo_id: int, body: TodoUpdate):
 @app.delete("/api/todos/{todo_id}", tags=["1.待办"], dependencies=[Depends(verify_auth)])
 def delete_todo(todo_id: int):
     with db_cursor() as cur:
+        cur.execute("DELETE FROM tomorrow_notes WHERE todo_id = ?", (todo_id,))
         cur.execute("DELETE FROM urgent_todos WHERE id = ?", (todo_id,))
     return {"ok": True}
 
@@ -916,13 +916,44 @@ def get_payment_report(
     return payment_report(view=view, year=year, month=month)
 
 
-# ==================== 7. 待办速记 ====================
+# Legacy note clients share the same tasks as the dashboard and widget.
+def _merge_notes(cur):
+    # An old instance may still accept notes during a rolling deployment.
+    rows = cur.execute("SELECT id FROM tomorrow_notes WHERE is_promoted = 0 ORDER BY id").fetchall()
+    for row in rows:
+        _link_note(cur, row["id"])
+
+
+def _link_note(cur, nid):
+    # Claim and insert in one transaction so multiple workers cannot duplicate a task.
+    cur.execute("UPDATE tomorrow_notes SET is_promoted = 1 WHERE id = ? AND is_promoted = 0", (nid,))
+    claimed = cur.rowcount
+    note = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
+    if not note:
+        return None
+    if not claimed:
+        return note["todo_id"]
+    cur.execute(
+        "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (note["content"], note["priority"] or "high", note["is_done"], note["target_date"],
+         note["note"], note["created_at"], now_iso()),
+    )
+    todo_id = cur.lastrowid
+    cur.execute("UPDATE tomorrow_notes SET todo_id = ? WHERE id = ?", (todo_id, nid))
+    return todo_id
 
 
 @app.get("/api/tomorrow-notes", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def list_tomorrow_notes():
     with db_cursor() as cur:
-        return [dict(r) for r in cur.execute("SELECT * FROM tomorrow_notes ORDER BY is_done ASC, target_date ASC, id DESC").fetchall()]
+        return cur.execute(
+            "SELECT n.id, n.todo_id, n.is_promoted, n.created_at, "
+            "COALESCE(t.title,n.content) AS content, COALESCE(t.priority,n.priority) AS priority, "
+            "COALESCE(t.note,n.note) AS note, COALESCE(t.is_done,n.is_done) AS is_done, "
+            "COALESCE(t.due_date,n.target_date) AS target_date FROM tomorrow_notes n "
+            "LEFT JOIN urgent_todos t ON t.id=n.todo_id ORDER BY is_done, target_date, n.id DESC"
+        ).fetchall()
 
 
 @app.post("/api/tomorrow-notes", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
@@ -934,7 +965,9 @@ def create_tomorrow_note(body: TomorrowNoteCreate):
             "INSERT INTO tomorrow_notes (content, target_date, priority, note, is_promoted, is_done, created_at) VALUES (?, ?, ?, ?, 0, 0, ?)",
             (body.content.strip(), target, body.priority, body.note.strip(), ts),
         )
-        row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (cur.lastrowid,)).fetchone()
+        nid = cur.lastrowid
+        _link_note(cur, nid)
+        row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
     return dict(row)
 
 
@@ -956,6 +989,11 @@ def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
     sets = ", ".join(f"{k} = ?" for k in fields)
     with db_cursor() as cur:
         cur.execute(f"UPDATE tomorrow_notes SET {sets} WHERE id = ?", (*fields.values(), nid))
+        aliases = {"content": "title", "target_date": "due_date"}
+        todo_sets = ", ".join(f"{aliases.get(k, k)} = ?" for k in fields)
+        cur.execute(f"UPDATE urgent_todos SET {todo_sets}, updated_at = ? "
+                    "WHERE id = (SELECT todo_id FROM tomorrow_notes WHERE id = ?)",
+                    (*fields.values(), now_iso(), nid))
         row = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="速记不存在")
@@ -964,27 +1002,19 @@ def update_tomorrow_note(nid: int, body: TomorrowNoteUpdate):
 
 @app.post("/api/tomorrow-notes/{nid}/promote", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def promote_note_to_todo(nid: int):
-    """将待办速记一键转入「待办」"""
-    ts = now_iso()
+    """兼容旧版转入操作，已经合并的记录不再重复创建。"""
     with db_cursor() as cur:
-        note = cur.execute("SELECT * FROM tomorrow_notes WHERE id = ?", (nid,)).fetchone()
-        if not note:
-            raise HTTPException(status_code=404, detail="速记不存在")
-        source = f"来自待办速记（原定 {note['target_date']}）"
-        note_text = "\n".join(x for x in [(note.get("note") or "").strip(), source] if x)
-        cur.execute(
-            "INSERT INTO urgent_todos (title, priority, is_done, due_date, note, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?, ?)",
-            (note["content"], note.get("priority") or "high", today_str(), note_text, ts, ts),
-        )
-        todo_id = cur.lastrowid
-        cur.execute("UPDATE tomorrow_notes SET is_promoted = 1, is_done = 1 WHERE id = ?", (nid,))
+        todo_id = _link_note(cur, nid)
         todo = cur.execute("SELECT * FROM urgent_todos WHERE id = ?", (todo_id,)).fetchone()
-    return {"ok": True, "todo": dict(todo)}
+    if not todo:
+        raise HTTPException(status_code=404, detail="该速记已转入或不存在")
+    return {"ok": True, "todo": todo}
 
 
 @app.delete("/api/tomorrow-notes/{nid}", tags=["7.待办速记"], dependencies=[Depends(verify_auth)])
 def delete_tomorrow_note(nid: int):
     with db_cursor() as cur:
+        cur.execute("DELETE FROM urgent_todos WHERE id = (SELECT todo_id FROM tomorrow_notes WHERE id = ?)", (nid,))
         cur.execute("DELETE FROM tomorrow_notes WHERE id = ?", (nid,))
     return {"ok": True}
 

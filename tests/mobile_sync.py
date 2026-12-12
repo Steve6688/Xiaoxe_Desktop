@@ -90,10 +90,18 @@ with local_server() as url, sync_playwright() as pw:
     page.wait_for_function("lastSuccess > 0", timeout=5000)
     page.evaluate("navigator.serviceWorker.ready.then(() => true)")
     page.wait_for_function("!!navigator.serviceWorker.controller")
-    page.evaluate("openTodoModal()")
+    assert page.locator("#desktop-todo").is_hidden()
+    assert not page.locator("[data-view=notes]").count()
+    page.locator("#quick-todo").tap()
+    assert page.evaluate("document.activeElement.id === 'f-title'")
     page.locator("#f-title").fill("mobile test")
-    page.locator("#modal-submit-btn").click()
+    page.locator(".quick-dates button").last.tap()
+    tomorrow = page.locator("#f-due").input_value()
+    page.locator("#f-title").press("Enter")
     page.wait_for_function("DATA.todos.some(t => t.title === 'mobile test')")
+    assert page.evaluate("DATA.todos.length === 1 && DATA.summary.urgent_pending === 1")
+    assert page.evaluate("DATA.todos[0].due_date") == tomorrow
+    assert ctx.request.get(url+"api/widget").json()["counts"]["urgent"] == 1
     page.close()
     ctx.set_offline(True)
     page = ctx.new_page()
@@ -103,8 +111,10 @@ with local_server() as url, sync_playwright() as pw:
     assert page.locator("#content").inner_text().strip()
     assert "离线" in page.locator("#sync-status").inner_text()
     print("offline reopen OK")
-    page.evaluate("openTodoModal()")
+    page.locator("#quick-todo").tap()
+    page.locator("#f-title").fill("offline draft")
     page.locator("#modal-submit-btn").click()
+    assert page.locator("#f-title").input_value() == "offline draft"
     assert "离线" in page.locator("#toast").inner_text()
     assert page.locator("#modal-backdrop").is_visible()
     page.evaluate("closeModal()")
@@ -139,7 +149,7 @@ with local_server() as url, sync_playwright() as pw:
     page.wait_for_function("DATA.todos[0].title === 'edited mobile task'")
     assert page.locator(".overdue").is_visible()
     page.locator(".mobile-tab[data-view=more]").click()
-    page.locator("[data-key=notes]").click()
+    page.locator("[data-key=approvals]").click()
     page.locator('[aria-label="搜索工作台"]').click()
     page.locator("#lookup").fill("edited mobile")
     page.locator("#matches button").click()
@@ -156,11 +166,14 @@ with local_server() as url, sync_playwright() as pw:
     for width in (360, 1280):
         page.set_viewport_size({"width":width, "height":800})
         for view in ("todos", "customers", "approvals", "payments", "after_sales",
-                     "reports", "settings", "notes", "dashboard"):
+                     "reports", "settings", "dashboard"):
             page.evaluate("key => switchView(key)", view)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, view)
     assert page.evaluate("getComputedStyle(document.querySelector('#content')).animationName === 'none'")
     print("editing, navigation, quick add, search and responsive layouts OK")
+    page.keyboard.press("n")
+    assert page.locator("#f-title").is_visible()
+    page.keyboard.press("Escape")
     page.clock.install()
     page.route("**/api/dashboard", lambda route: None, times=1)
     with page.expect_request("**/api/dashboard"):

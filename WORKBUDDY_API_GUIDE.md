@@ -87,7 +87,7 @@
 | 每日紧急待办 | `GET/POST /api/todos`、`PATCH/DELETE /api/todos/{id}` | 增删改查、勾选完成 |
 | 重点客户售后 | `GET/POST /api/after-sales`、`PATCH/DELETE /api/after-sales/{id}` | 公寓名、负责人、电话、问题、状态流转 |
 | A/B 类客户 | `GET/POST /api/customers`、`POST /api/customers/{id}/close`、`POST /api/customers/{id}/upgrade` | A类勾选成交归档、B类一键升A类 |
-| 待办速记 | `GET/POST /api/tomorrow-notes`、`POST /api/tomorrow-notes/{id}/promote` | 快速记录待办、一键转入待办 |
+| 旧版速记兼容 | `POST /api/tomorrow-notes` | 已自动并入待办，无需再转入。新接入请使用 `POST /api/todos`，避免两边重复写入。 |
 
 ---
 
