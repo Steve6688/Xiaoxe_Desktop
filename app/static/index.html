@@ -692,6 +692,7 @@
         </div>
       </div>
 
+      <div id="upgrade-status" role="status" hidden style="color:var(--primary);margin-bottom:12px;font-size:13px"></div>
       <div id="sync-status" role="status" aria-live="polite" hidden>
         <span></span><button type="button" class="btn btn-ghost btn-sm" onclick="loadDashboard(true)">重试</button>
       </div>
@@ -831,6 +832,9 @@
           closeModal();
           showLogin();
           throw new Error("请重新登录");
+        }
+        if (path === "/api/dashboard" && (res.ok || res.status === 304)) {
+          checkShell(res.headers.get("X-Workbench-Shell"));
         }
         if (res.status === 304 && path === "/api/dashboard" && DATA) return null;
         if (!res.ok) {
@@ -1915,6 +1919,13 @@
       return `
         <div class="panel">
           <div class="panel-header">
+            <div class="panel-title">工作台版本</div>
+            <button class="btn btn-ghost btn-sm" id="check-update" onclick="checkUpdate()">检查更新</button>
+          </div>
+          <div class="card-meta">${PAGE_VERSION} · 联网自动更新，无需重新添加桌面图标</div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
             <div class="panel-title">🔗 飞书同步接口信息</div>
             <a class="btn btn-primary btn-sm" href="/docs" target="_blank">打开交互式 Swagger 文档 ↗</a>
           </div>
@@ -2173,6 +2184,111 @@
       showToast("飞书机器人配置已保存"); await loadDashboard();
     }
 
+    // Only reload after the server and the controlling worker agree on the new page.
+    const PAGE_SHELL = "__SHELL_ID__";
+    const PAGE_VERSION = "__APP_VERSION__";
+    const workers = window.isSecureContext ? navigator.serviceWorker : null;
+    const upgradeBar = document.getElementById("upgrade-status");
+    let targetShell, readyShell, workerCheck, upgradeTimer, navigating = false;
+
+    function applyUpgrade() {
+      clearTimeout(upgradeTimer);
+      if (navigating || !targetShell || targetShell !== readyShell || document.hidden ||
+          !navigator.onLine || authRequired) return;
+      upgradeBar.hidden = false;
+      if (editing() || launcher.open || pendingWrites.size || activeSync) {
+        upgradeBar.textContent = "新版已就绪，完成当前操作后自动更新";
+        upgradeTimer = setTimeout(applyUpgrade, 1000);
+        return;
+      }
+      try {
+        const previous = JSON.parse(sessionStorage.getItem("wb_upgrade"));
+        if (previous?.at > Date.now() - 60000) {
+          upgradeBar.textContent = "已下载新版，稍后自动重试";
+          upgradeTimer = setTimeout(applyUpgrade, 61000);
+          return;
+        }
+        sessionStorage.setItem("wb_upgrade", JSON.stringify({
+          shell:targetShell, at:Date.now(), view:CURRENT_VIEW, y:scrollY,
+          customers:CUSTOMER_SUBTAB, report:REPORT_TAB, filter:REPORT_VIEW,
+          year:REPORT_YEAR, month:REPORT_MONTH
+        }));
+      } catch {
+        upgradeBar.textContent = "新版已就绪，下次从原图标打开即可使用";
+        return;
+      }
+      navigating = true;
+      location.reload();
+    }
+
+    function restoreAfterUpgrade() {
+      try {
+        const state = JSON.parse(sessionStorage.getItem("wb_upgrade"));
+        if (!state || state.shell !== PAGE_SHELL || Date.now() - state.at > 60000) return;
+        sessionStorage.setItem("wb_upgrade", JSON.stringify({at:state.at}));
+        if (["A","B","closed"].includes(state.customers)) CUSTOMER_SUBTAB = state.customers;
+        if (["deals","payments"].includes(state.report)) REPORT_TAB = state.report;
+        if (["all","year","month"].includes(state.filter)) REPORT_VIEW = state.filter;
+        REPORT_YEAR = state.year;
+        REPORT_MONTH = state.month;
+        if (Object.hasOwn(names,state.view) && state.view !== "more") switchView(state.view);
+        window.scrollTo(0,state.y);
+        showToast("工作台已更新");
+      } catch {}
+    }
+
+    function askWorker() {
+      workers?.controller?.postMessage("workbench:version");
+    }
+
+    async function checkShell(shell, manual = false) {
+      if (!/^[a-f0-9]{20}$/.test(shell)) return;
+      if (shell === PAGE_SHELL) {
+        targetShell = null;
+        upgradeBar.hidden = true;
+        if (manual) showToast("已是最新版本");
+        return;
+      }
+      targetShell = shell;
+      if (!workers) {
+        readyShell = shell;
+        applyUpgrade();
+        return;
+      }
+      if (manual) showToast("正在下载新版…");
+      if (workerCheck) return;
+      workerCheck = true;
+      try {
+        const registration = await workers.getRegistration() ||
+          await workers.register("/sw.js", {updateViaCache:"none"});
+        if (readyShell !== shell && !registration.installing) await registration.update();
+        askWorker();
+      } catch {
+        if (manual) showToast("更新暂时失败，稍后自动重试");
+      } finally {
+        workerCheck = false;
+      }
+    }
+
+    async function checkUpdate() {
+      if (!navigator.onLine) return showToast("已离线，联网后自动检查");
+      try {
+        const info = await api("/api/health");
+        await checkShell(info.shell, true);
+      } catch { showToast("暂时无法检查，联网后自动重试"); }
+    }
+
+    if (workers) {
+      workers.addEventListener("controllerchange", askWorker);
+      workers.addEventListener("message", event => {
+        if (event.source !== workers.controller || event.data?.type !== "workbench:ready") return;
+        readyShell = event.data.shell;
+        applyUpgrade();
+      });
+      workers.register("/sw.js", {updateViaCache:"none"})
+        .catch(err => console.warn("离线首页不可用", err));
+    }
+
     // Restore the last snapshot before starting any network work.
     showApp();
     try {
@@ -2191,11 +2307,15 @@
       storage.remove("wb_cache_data");
     }
 
+    restoreAfterUpgrade();
+
     function resume() {
       if (document.hidden) {
         clearTimeout(syncTimer);
         return;
       }
+      applyUpgrade();
+      if (navigating) return;
       if (!failures && !activeSync && syncBar.hidden && Date.now() - lastSuccess < 3000) {
         scheduleSync(30000);
         return;
@@ -2207,10 +2327,6 @@
     window.addEventListener("offline", () => loadDashboard());
     window.addEventListener("online", resume);
     loadDashboard();
-    if ("serviceWorker" in navigator && window.isSecureContext) {
-      navigator.serviceWorker.register("/sw.js", {updateViaCache: "none"})
-        .catch(err => console.warn("离线首页不可用", err));
-    }
   </script>
 </body>
 </html>

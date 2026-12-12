@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261212-02"
+APP_VERSION = "20261212-03"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -262,7 +262,7 @@ def widget_complete_todo(todo_id: int):
 
 @app.get("/api/health", tags=["系统"])
 def health():
-    return {"status": "ok", "version": APP_VERSION, "time": now_iso()}
+    return {"status": "ok", "version": APP_VERSION, "shell": SHELL_ID, "time": now_iso()}
 
 
 @app.post("/api/auth/verify", tags=["系统"])
@@ -331,7 +331,7 @@ def _sync_due(cur, today):
 def get_dashboard(if_none_match: Optional[str] = Header(default=None)):
     response = JSONResponse(_dashboard_data())
     tag = 'W/"' + hashlib.sha256(response.body).hexdigest() + '"'
-    headers = {"ETag": tag, "Cache-Control": "private, no-store"}
+    headers = {"ETag": tag, "Cache-Control": "private, no-store", "X-Workbench-Shell": SHELL_ID}
     if if_none_match == tag:
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
@@ -1030,7 +1030,9 @@ NO_CACHE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pra
 
 
 # Changing the HTML also changes the worker script, triggering a new shell install.
-SHELL_ID = hashlib.sha256((STATIC_DIR / "index.html").read_bytes()).hexdigest()[:20]
+SHELL_TEMPLATE = (STATIC_DIR / "index.html").read_text(encoding="utf-8").replace("__APP_VERSION__", APP_VERSION)
+SHELL_ID = hashlib.sha256(SHELL_TEMPLATE.encode()).hexdigest()[:20]
+SHELL_HTML = SHELL_TEMPLATE.replace("__SHELL_ID__", SHELL_ID)
 
 
 @app.get("/sw.js", include_in_schema=False)
@@ -1048,7 +1050,7 @@ def manifest():
 @app.get("/", include_in_schema=False)
 def index():
     # LAN HTTP clients cannot register a worker. Permit browser reuse of the public shell only.
-    return FileResponse(STATIC_DIR / "index.html", headers={
-        "Cache-Control": "private, max-age=300, stale-while-revalidate=604800, stale-if-error=604800",
+    return Response(SHELL_HTML, media_type="text/html", headers={
+        "Cache-Control": "private, no-cache, stale-if-error=604800",
         "X-Workbench-Shell": SHELL_ID,
     })

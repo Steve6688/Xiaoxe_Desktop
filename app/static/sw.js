@@ -17,6 +17,18 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
   await Promise.all(keys.filter(k => k.startsWith(prefix) && k !== bucket).map(k => caches.delete(k)));
 })()));
 
+// Only confirm an upgrade once the controlling worker can serve its offline copy.
+self.addEventListener("message", event => {
+  if (event.data !== "workbench:version" || !event.source) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(bucket);
+    const page = await cache.match("/");
+    if (page?.headers.get("X-Workbench-Shell") === SHELL_ID) {
+      event.source.postMessage({type:"workbench:ready", shell:SHELL_ID});
+    }
+  })());
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);

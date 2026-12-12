@@ -12,17 +12,18 @@ from playwright.sync_api import sync_playwright
 
 
 @contextmanager
-def local_server():
+def local_server(workdir=None, port=0):
     root = Path(__file__).resolve().parents[1]
     python = root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+    if not port:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}/"
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, DATABASE_URL="", WORKBENCH_DB_PATH=str(Path(tmp) / "test.db"))
         process = subprocess.Popen([str(python), "-m", "uvicorn", "app.main:app", "--port", str(port),
-                                    "--log-level", "warning"], cwd=root, env=env)
+                                    "--log-level", "warning"], cwd=workdir or root, env=env)
         try:
             for _ in range(60):
                 if process.poll() is not None:
@@ -38,6 +39,45 @@ def local_server():
         finally:
             process.terminate()
             process.wait(timeout=5)
+
+
+def test_upgrade(browser):
+    """Swap server builds on the same origin without recreating the browser profile."""
+    import shutil
+    from urllib.parse import urlparse
+
+    with tempfile.TemporaryDirectory() as tmp:
+        app = Path(tmp) / "app"
+        shutil.copytree(Path(__file__).resolve().parents[1] / "app", app,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        html = app / "static" / "index.html"
+        html.write_bytes(html.read_bytes() + b"<!-- previous shell -->")
+        page = browser.new_page()
+        page.set_default_timeout(12000)
+        with local_server(tmp) as url:
+            page.goto(url)
+            page.wait_for_function("navigator.serviceWorker.controller && lastSuccess")
+            old = page.evaluate("PAGE_SHELL")
+            page.evaluate("switchView('customers'); openCustomerModal('B')")
+            page.locator("#f-name").fill("unsaved")
+        with local_server(port=urlparse(url).port):
+            page.evaluate("loadDashboard(true)")
+            page.wait_for_function("!upgradeBar.hidden")
+            assert page.locator("#f-name").input_value() == "unsaved"
+            assert page.evaluate("PAGE_SHELL") == old
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.keyboard.press("Escape")
+            page.wait_for_function("old => PAGE_SHELL !== old && lastSuccess > 0", arg=old)
+            assert page.evaluate("CURRENT_VIEW") == "customers"
+            page.evaluate("switchView('settings')")
+            page.locator("#check-update").click()
+            page.wait_for_function("document.querySelector('#toast').textContent.includes('已是最新')")
+            page.context.set_offline(True)
+            page.reload()
+            assert page.evaluate("PAGE_SHELL") != old
+            assert page.evaluate("!!DATA")
+            page.close()
+    print("in-place upgrade, draft protection, restored view and offline restart OK")
 
 
 with local_server() as url, sync_playwright() as pw:
@@ -131,4 +171,5 @@ with local_server() as url, sync_playwright() as pw:
     page.wait_for_function("!failures && !activeSync", timeout=4000)
     print("timeout recovery OK")
     assert not errors, errors
+    test_upgrade(browser)
     browser.close()

@@ -22,6 +22,9 @@ class DashboardTests(TestCase):
         unchanged = self.client.get("/api/dashboard", headers=tag)
         self.assertEqual(unchanged.status_code, 304)
         self.assertEqual(unchanged.content, b"")
+        self.assertEqual(unchanged.headers["x-workbench-shell"], self.client.get("/api/health").json()["shell"])
+        self.assertIn(main.SHELL_ID, self.client.get("/").text)
+        self.assertIn(main.SHELL_ID, self.client.get("/sw.js").text)
         with patch.object(main, "today_str", return_value="2099-01-01"):
             changed = self.client.get("/api/dashboard", headers=tag)
             self.assertEqual(changed.status_code, 200)
