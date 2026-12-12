@@ -369,15 +369,22 @@
       .modal-backdrop:has(#f-title) { top:var(--visible-top,0); height:var(--visible-height,100dvh); bottom:auto }
       .modal:has(#f-title) { max-height:96% }
     }
+    .title-row { display:flex; align-items:center }
+    #mobile-settings { display:none }
+    @media(max-width:900px) {
+      #mobile-settings:not([hidden]) { display:grid; place-items:center; width:34px; height:34px; padding:0; border:0; background:none; color:var(--text-2); cursor:pointer }
+      #mobile-settings svg { width:18px; height:18px }
+    }
+    .panel-link { border:0; background:none; padding:0; cursor:pointer; font:inherit; color:inherit }
     /* Mobile navigation */
     .mobile-nav {
       display:none; position:fixed; left:14px; right:14px; bottom:calc(10px + var(--safe-bottom));
-      z-index:500; padding:6px; grid-template-columns:repeat(5,1fr);
+      z-index:500; padding:6px; grid-template-columns:repeat(var(--tabs),1fr);
       background:var(--surface); border:1px solid var(--border); border-radius:24px;
       box-shadow:0 5px 30px #15163424; touch-action:manipulation;
     }
     .mobile-nav-pill {
-      position:absolute; top:6px; left:6px; height:calc(100% - 12px); width:calc((100% - 12px) / 5);
+      position:absolute; top:6px; left:6px; height:calc(100% - 12px); width:calc((100% - 12px) / var(--tabs));
       background:var(--primary-soft); border-radius:18px; pointer-events:none;
       transition:transform .28s cubic-bezier(.22,.8,.32,1);
     }
@@ -670,7 +677,10 @@
     <main class="main">
       <div class="topbar">
         <div>
-          <h2 id="page-title">今日总览</h2>
+          <div class="title-row">
+            <h2 id="page-title">今日总览</h2>
+            <button id="mobile-settings" aria-label="系统设置" onclick="switchView('settings',true)"></button>
+          </div>
           <div class="topbar-sub" id="page-sub">加载中...</div>
         </div>
         <div class="topbar-actions">
@@ -725,7 +735,7 @@
       set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
       remove(key) { try { localStorage.removeItem(key); } catch {} },
     };
-    const MOBILE_VIEWS = ["dashboard", "todos", "customers", "approvals", "more"];
+    const MOBILE_VIEWS = ["dashboard", "todos", "customers", "approvals"];
     const ICONS = {
       todos: `<span class="nav-icon" style="background:rgba(244,63,94,0.14);color:#f43f5e;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 12.5l2 2 4-4.5"/></svg></span>`,
       after_sales: `<span class="nav-icon" style="background:rgba(249,115,22,0.14);color:#f97316;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9c0 1.48.36 2.88 1 4.11L3 21l4.89-1c1.23.64 2.63 1 4.11 1Z" fill="currentColor" fill-opacity=".16"/><path d="M9.5 11.5h.01M14.5 11.5h.01M9.5 14.5c.8.8 1.6 1 2.5 1s1.7-.2 2.5-1"/></svg></span>`,
@@ -1018,11 +1028,12 @@
     }
 
     const launcher = document.getElementById("launcher");
-    const names = {dashboard:"总览", todos:"待办", customers:"客户", approvals:"审批", payments:"回款", after_sales:"售后", reports:"报表", settings:"设置", more:"更多"};
+    const names = {dashboard:"总览", todos:"待办", customers:"客户", approvals:"审批", payments:"回款", after_sales:"售后", reports:"报表", settings:"设置"};
     const positions = {};
     const dock = document.getElementById("mobile-nav");
-    const symbol = key => document.querySelector('.nav-item[data-view="'+key+'"] svg')?.outerHTML ||
-      '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+    dock.style.setProperty("--tabs", MOBILE_VIEWS.length);
+    const symbol = key => document.querySelector('.nav-item[data-view="'+key+'"] svg').outerHTML;
+    document.getElementById("mobile-settings").innerHTML = symbol("settings");
     dock.insertAdjacentHTML("beforeend", MOBILE_VIEWS.map(key =>
       `<button class="mobile-tab" data-view="${key}" onclick="switchView('${key}')"><span class="mobile-tab-icon">${symbol(key)}</span>${names[key]}</button>`
     ).join(""));
@@ -1033,7 +1044,8 @@
     });
 
     function markNavigation() {
-      const tab = MOBILE_VIEWS.includes(CURRENT_VIEW) ? CURRENT_VIEW : "more";
+      const tab = CURRENT_VIEW === "payments" ? "approvals" : MOBILE_VIEWS.includes(CURRENT_VIEW) ? CURRENT_VIEW : "dashboard";
+      document.getElementById("mobile-settings").hidden = CURRENT_VIEW !== "dashboard";
       document.querySelectorAll(".nav-item,.mobile-tab").forEach(el => {
         const active = el.dataset.view === (el.classList.contains("mobile-tab") ? tab : CURRENT_VIEW);
         el.classList.toggle("active",active);
@@ -1045,7 +1057,6 @@
     markNavigation();
 
     function switchView(view, reset = false) {
-      if (view === "more") return showLauncher("more");
       if (CURRENT_VIEW === "settings" && document.querySelector("#feishu-webhook-input[data-dirty]") &&
           !confirm("尚未保存飞书配置，确定放弃修改？")) return false;
       const changed = CURRENT_VIEW !== view;
@@ -1078,23 +1089,21 @@
       startTouch = null;
       const index = MOBILE_VIEWS.indexOf(CURRENT_VIEW);
       const next = MOBILE_VIEWS[index + (dx < 0 ? 1 : -1)];
-      if (index >= 0 && next && next !== "more" && Math.abs(dx) > 85 && Math.abs(dx) > 2 * Math.abs(dy)) switchView(next);
+      if (index >= 0 && next && Math.abs(dx) > 85 && Math.abs(dx) > 2 * Math.abs(dy)) switchView(next);
     }, {passive:true});
 
     function showLauncher(mode) {
       const search = mode === "search";
-      const create = mode === "create";
-      const keys = create ? ["todos","customers","after_sales"] : ["payments","after_sales","reports","settings"];
-      launcher.innerHTML = `<header><strong id="launcher-title">${search ? "搜索工作台" : create ? "快速新增" : "更多功能"}</strong>
+      const keys = ["todos","customers","after_sales"];
+      launcher.innerHTML = `<header><strong id="launcher-title">${search ? "搜索工作台" : "快速新增"}</strong>
         <button class="btn btn-ghost" aria-label="关闭" onclick="launcher.close()">×</button></header>` +
         (search ? `<input type="search" autocomplete="off" id="lookup" aria-label="搜索记录" class="form-control" placeholder="姓名、手机号、项目或任务关键词" autofocus>
           <div id="matches" aria-live="polite"></div>` :
-        `<div class="shortcuts">${keys.map(key => `<button data-key="${key}">${symbol(key)}${create && key === "after_sales" ? "售后记录" : names[key]}</button>`).join("")}</div>`);
+        `<div class="shortcuts">${keys.map(key => `<button data-key="${key}">${symbol(key)}${key === "after_sales" ? "售后记录" : names[key]}</button>`).join("")}</div>`);
       launcher.querySelectorAll("[data-key]").forEach(btn => btn.onclick = () => {
         launcher.close();
         const key = btn.dataset.key;
-        if (create) ({todos:openTodoModal,customers:()=>openCustomerModal(),after_sales:openAfterSaleModal})[key]();
-        else switchView(key);
+        ({todos:openTodoModal,customers:()=>openCustomerModal(),after_sales:openAfterSaleModal})[key]();
       });
       launcher.showModal();
       if (search) {
@@ -1394,7 +1403,7 @@
       return `
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">${ICONS.after_sales}<span>售后跟进</span> <span class="badge badge-warning">${DATA.summary.after_sales_open}</span></div>
+            <div class="panel-title">${ICONS.after_sales}${compact ? `<button class="panel-link" onclick="switchView('after_sales',true)">售后跟进 ›</button>` : "<span>售后跟进</span>"} <span class="badge badge-warning">${DATA.summary.after_sales_open}</span></div>
             <button class="btn btn-primary btn-sm" onclick="openAfterSaleModal()">＋ 新增售后</button>
           </div>
           ${items.length === 0 ? `<div class="empty">暂无待处理售后问题</div>` : `
@@ -2223,7 +2232,7 @@
         REPORT_YEAR = state.year;
         REPORT_MONTH = state.month;
         if (state.view === "notes") state.view = "todos";
-        if (Object.hasOwn(names,state.view) && state.view !== "more") switchView(state.view);
+        if (Object.hasOwn(names,state.view)) switchView(state.view);
         window.scrollTo(0,state.y);
         showToast("工作台已更新");
       } catch {}

@@ -110,7 +110,15 @@ with local_server() as url, sync_playwright() as pw:
     page.wait_for_function("lastSuccess > 0", timeout=5000)
     page.evaluate("navigator.serviceWorker.ready.then(() => true)")
     page.wait_for_function("!!navigator.serviceWorker.controller")
-    assert page.locator(".mobile-tab").all_text_contents() == ["总览","待办","客户","审批","更多"]
+    assert page.locator(".mobile-tab").all_text_contents() == ["总览","待办","客户","审批"]
+    assert abs(page.locator(".mobile-tab").first.bounding_box()["width"] -
+               page.locator("#mobile-nav-pill").bounding_box()["width"]) < 1
+    page.locator("#mobile-settings").tap()
+    assert page.locator("#check-update").is_visible()
+    page.locator(".mobile-tab[data-view=dashboard]").tap()
+    page.locator(".panel-link").tap()
+    assert page.evaluate("CURRENT_VIEW === 'after_sales'")
+    page.locator(".mobile-tab[data-view=dashboard]").tap()
     assert page.locator("#quick-todo").inner_text() == "＋ 待办"
     button = page.locator("#quick-todo").bounding_box()
     assert button["height"] >= 48
