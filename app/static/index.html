@@ -991,7 +991,7 @@
     }
 
     async function syncDashboard(job) {
-      let delay = 30000;
+      let delay = 300000;
       if (!lastSuccess || failures || job.notify) syncStatus("正在同步…" + snapshotLabel());
       const slow = setTimeout(() => {
         if (activeSync === job) syncStatus("正在等待服务器响应…" + snapshotLabel());
@@ -2392,7 +2392,7 @@
       lastWake = Date.now();
       checkUpdate(false);
       if (!failures && !activeSync && syncBar.hidden && Date.now() - lastSuccess < 3000) {
-        scheduleSync(30000);
+        scheduleSync(300000);
         return;
       }
       loadDashboard(false, true);
