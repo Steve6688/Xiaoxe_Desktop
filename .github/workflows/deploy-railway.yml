@@ -1,0 +1,19 @@
+name: Auto Deploy to Railway
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          npm install -g @railway/cli
+          railway up --service 03d0b895-7058-4867-bdf2-7ec9bdea5910 --environment e338480f-01f5-4b05-b09c-39f810a9a6af --detach
