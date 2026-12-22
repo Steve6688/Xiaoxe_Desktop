@@ -2,8 +2,8 @@
 // icon-color: purple; icon-glyph: briefcase;
 // Mia的业务工作台 — iPhone 桌面小组件 (按三个优先级分类 + 点击勾选完成)
 
-const API_URL = "https://sales-workbench-kosn.onrender.com/api/widget";
-const APP_URL = "https://sales-workbench-kosn.onrender.com/";
+const API_URL = "https://xiaoxedesktop-production.up.railway.app/api/widget";
+const APP_URL = "https://xiaoxedesktop-production.up.railway.app/";
 
 async function fetchData() {
   const fm = FileManager.local();
