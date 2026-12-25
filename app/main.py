@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261222-01"
+APP_VERSION = "20261225-1635"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -1050,6 +1050,62 @@ def update_settings(body: SettingsUpdate):
 def admin_clear_all():
     clear_all_data()
     return {"ok": True}
+
+
+class DiscardFollowUpBody(BaseModel):
+    title_prefix: Optional[str] = Field(
+        None,
+        description="仅处理该客户（按客户姓名或公寓名匹配）的待跟进提醒；不传则处理全部",
+    )
+
+
+@app.post("/api/admin/follow-ups/discard", tags=["系统"], dependencies=[Depends(verify_auth)])
+def admin_discard_follow_ups(body: Optional[DiscardFollowUpBody] = None):
+    """把历史客户待跟进提醒标记为已处理，挡住「相对日期被按今天重新解析」后再次触发的提醒。
+
+    两步：
+    1. 未生成的待跟进提醒（follow_up_tasks.is_synced=0）标记为已处理；
+    2. 仍处于未完成状态的「【客户跟进】」待办标记为已完成（保留记录，不物理删除）。
+    """
+    name = (body.title_prefix if body else None) or ""
+    ts = now_iso()
+    with db_cursor() as cur:
+        if name:
+            rows = cur.execute(
+                "SELECT * FROM follow_up_tasks WHERE is_synced = 0 AND "
+                "(customer_name = ? OR apartment_name = ?)",
+                (name, name),
+            ).fetchall()
+            open_todos = cur.execute(
+                "SELECT id, title, due_date FROM urgent_todos WHERE is_done = 0 AND "
+                "(title LIKE ? OR title LIKE ?)",
+                (f"%：{name}：%", f"%{name}%"),
+            ).fetchall()
+        else:
+            rows = cur.execute("SELECT * FROM follow_up_tasks WHERE is_synced = 0").fetchall()
+            open_todos = cur.execute(
+                "SELECT id, title, due_date FROM urgent_todos WHERE is_done = 0"
+            ).fetchall()
+            open_todos = [t for t in open_todos if (t["title"] or "").startswith("【客户跟进】")]
+        discarded = []
+        for item in rows:
+            cur.execute("UPDATE follow_up_tasks SET is_synced = 1, synced_at = ? WHERE id = ?", (ts, item["id"]))
+            discarded.append(
+                {
+                    "id": item["id"],
+                    "customer_name": item["customer_name"],
+                    "apartment_name": item["apartment_name"],
+                    "content": item["content"],
+                    "target_date": item["target_date"],
+                }
+            )
+        touched = []
+        for todo in open_todos:
+            if name and not (todo["title"] or "").startswith("【客户跟进】"):
+                continue
+            cur.execute("UPDATE urgent_todos SET is_done = 1, updated_at = ? WHERE id = ?", (ts, todo["id"]))
+            touched.append(todo["id"])
+    return {"ok": True, "discarded": discarded, "todos_marked_done": touched}
 
 
 # ==================== Static PWA ====================
