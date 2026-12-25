@@ -287,6 +287,13 @@
     .report-kpi-val.danger { color: var(--danger); }
     .report-kpi-val.success { color: var(--success); }
     .report-kpi-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; }
+    .report-kpi-val.prepay-recent { font-size: 15px; letter-spacing: 0; white-space: nowrap; }
+    .prepay-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: 600px) {
+      .prepay-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .prepay-kpis > :first-child { grid-column: 1 / -1; }
+      .report-kpi-val.prepay-recent { font-size: 16px; }
+    }
     .trend-bars { display: flex; align-items: flex-end; gap: 6px; height: 132px; padding: 6px 2px 0; overflow-x: auto; }
     .trend-bar-wrap { flex: 1 0 42px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 5px; }
     .trend-bar {
@@ -652,7 +659,7 @@
           <span class="nav-icon" style="background:#fdf2f8;color:#ec4899;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10.5c0 5.5-7 10-7 10Z" fill="currentColor" fill-opacity=".18"/></svg>
           </span>
-          <span>A/B 类客户</span>
+          <span>客户管理</span>
         </span>
         <span class="badge" id="nav-badge-cust">0</span>
       </div>
@@ -770,7 +777,7 @@
     let DATA = null;
     let LAST_REFRESH_AT = "";
     let CURRENT_VIEW = "dashboard";
-    let CUSTOMER_SUBTAB = "A"; // A, B, closed
+    let CUSTOMER_SUBTAB = "A"; // A, B, closed, prepay
     const TODO_GROUPS_OPEN = { high: true, medium: true, low: true, done: false };
     let TODO_DASH_GROUP = null;
     let REPORT_TAB = "deals"; // deals | payments
@@ -1126,7 +1133,7 @@
       launcher.querySelectorAll("[data-key]").forEach(btn => btn.onclick = () => {
         launcher.close();
         const key = btn.dataset.key;
-        ({todos:openTodoModal,customers:()=>openCustomerModal(),after_sales:openAfterSaleModal})[key]();
+        ({todos:openTodoModal,customers:()=>(CURRENT_VIEW === "customers" && CUSTOMER_SUBTAB === "prepay") ? openPrepaymentModal() : openCustomerModal(),after_sales:openAfterSaleModal})[key]();
       });
       launcher.showModal();
       if (search) {
@@ -1170,30 +1177,32 @@
       }
       const sources = [
         ["customers",[...DATA.customers_a,...DATA.customers_b,...DATA.customers_closed],["name","apartment_name","phone","project_intro","follow_up"]],
+        ["customers",DATA.prepayments || [],["apartment_name","apartment_id","note"],"prepay"],
         ["todos",DATA.todos,["title","note","due_date"]],
         ["after_sales",DATA.after_sales,["apartment_name","contact_name","phone","issue"]],
         ["approvals",DATA.approvals,["title","approval_type","apartment_name","detail"]],
         ["payments",DATA.payment_tasks,["customer_name","task_title","note","amount"]],
       ];
       const results = [];
-      for (const [view, rows, fields] of sources) {
+      for (const [view, rows, fields, sub] of sources) {
         for (const row of rows) {
           const parts = fields.map(k => row[k]).filter(Boolean);
-          if (clean(parts.join(" ")).includes(query)) results.push({view,row,label:parts.join(" · ")});
+          if (clean(parts.join(" ")).includes(query)) results.push({view,row,label:parts.join(" · "),sub});
         }
       }
       matches.textContent = results.length ? `找到 ${results.length} 条记录` : "没有找到匹配的记录";
       let offset = 0;
       function more() {
-        for (const {view,row,label} of results.slice(offset,offset+30)) {
+        for (const {view,row,label,sub} of results.slice(offset,offset+30)) {
           const btn = document.createElement("button");
-          btn.innerHTML = `<b>${names[view]}</b><span>${esc(label)}</span>`;
+          btn.innerHTML = `<b>${sub === "prepay" ? "预存" : names[view]}</b><span>${esc(label)}</span>`;
           btn.onclick = () => {
             launcher.close();
-            if (view === "customers") CUSTOMER_SUBTAB = row.is_closed ? "closed" : row.category;
+            if (sub === "prepay") CUSTOMER_SUBTAB = "prepay";
+            else if (view === "customers") CUSTOMER_SUBTAB = row.is_closed ? "closed" : row.category;
             if (view === "todos") TODO_GROUPS_OPEN[row.is_done ? "done" : row.priority] = true;
             if (!switchView(view,true)) return;
-            const target = document.getElementById(view+"-"+row.id);
+            const target = document.getElementById(sub === "prepay" ? "prepayments-"+row.id : view+"-"+row.id);
             if (!target) return showToast("记录已更新，请重新搜索");
             target.scrollIntoView({block:"center"});
             target.classList.add("found");
@@ -1255,7 +1264,7 @@
         dashboard: ["今日总览", `同步于 ${LAST_REFRESH_AT || DATA.today}`],
         todos: ["待办", `待完成 ${DATA.summary.urgent_pending} 项 · 刷新于 ${LAST_REFRESH_AT}`],
         after_sales: ["售后跟进", `跟进中/待处理 ${DATA.summary.after_sales_open} 项 · 刷新于 ${LAST_REFRESH_AT}`],
-        customers: ["客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed}`],
+        customers: ["客户管理", `A类 ${DATA.summary.customers_a} · B类 ${DATA.summary.customers_b} · 已成交 ${DATA.summary.customers_closed} · 预存 ${DATA.summary.prepayments_count || 0} 笔`],
         approvals: ["飞书审批", `按飞书审批类别分类 · 最近推送：${formatDateTimeHM(DATA.sync_info.last_approval_sync)}`],
         payments: ["客户回款", `最近推送：${formatDateTimeHM(DATA.sync_info.last_payment_sync)}`],
         reports: ["数据报表台账", "未成交客户预计成交金额 · 已成交客户预计回款金额"],
@@ -1453,13 +1462,17 @@
     }
 
     function renderCustomersPanel() {
-      const list = CUSTOMER_SUBTAB === "A" ? DATA.customers_a : CUSTOMER_SUBTAB === "B" ? DATA.customers_b : DATA.customers_closed;
-      return `
+      const tabs = `
         <div class="sub-tabs">
           <button class="sub-tab ${CUSTOMER_SUBTAB === "A" ? "active" : ""}" onclick="CUSTOMER_SUBTAB='A';renderCurrentView()">A 类 (${DATA.customers_a.length})</button>
           <button class="sub-tab ${CUSTOMER_SUBTAB === "B" ? "active" : ""}" onclick="CUSTOMER_SUBTAB='B';renderCurrentView()">B 类 (${DATA.customers_b.length})</button>
           <button class="sub-tab ${CUSTOMER_SUBTAB === "closed" ? "active" : ""}" onclick="CUSTOMER_SUBTAB='closed';renderCurrentView()">已成交 (${DATA.customers_closed.length})</button>
-        </div>
+          <button class="sub-tab ${CUSTOMER_SUBTAB === "prepay" ? "active" : ""}" onclick="CUSTOMER_SUBTAB='prepay';renderCurrentView()">客户预存 (${DATA.summary.prepayments_count || 0})</button>
+        </div>`;
+      if (CUSTOMER_SUBTAB === "prepay") return tabs + renderPrepaymentsPanel();
+      const list = CUSTOMER_SUBTAB === "A" ? DATA.customers_a : CUSTOMER_SUBTAB === "B" ? DATA.customers_b : DATA.customers_closed;
+      return `
+        ${tabs}
         <div class="panel">
           <div class="panel-header">
             <div class="panel-title">
@@ -1493,6 +1506,58 @@
                     ${c.is_closed ? `<button class="btn btn-ghost btn-sm" onclick="reopenCustomer(${c.id})">↩️ 恢复到列表</button>` : ""}
                     <button class="btn btn-ghost btn-sm" onclick="editCustomer(${c.id})">✏️ 编辑</button>
                     <button class="btn btn-ghost btn-sm" onclick="deleteCustomer(${c.id})">删除</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderPrepaymentsPanel() {
+      const rows = DATA.prepayments || [];
+      const total = DATA.summary.prepayments_total || 0;
+      const apts = new Set(rows.map(r => (r.apartment_id || r.apartment_name || "").trim()).filter(Boolean));
+      return `
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">客户预存记录</div>
+            <button class="btn btn-primary btn-sm" onclick="openPrepaymentModal()">＋ 录入预存</button>
+          </div>
+          <div class="report-kpis prepay-kpis" style="margin-bottom:12px;">
+            <div class="report-kpi">
+              <div class="report-kpi-label">预存总额</div>
+              <div class="report-kpi-val primary">${fmtMoneyFull(total)}</div>
+              <div class="report-kpi-sub">共 ${rows.length} 笔</div>
+            </div>
+            <div class="report-kpi">
+              <div class="report-kpi-label">涉及公寓</div>
+              <div class="report-kpi-val">${apts.size}</div>
+              <div class="report-kpi-sub">按公寓 ID 去重</div>
+            </div>
+            <div class="report-kpi">
+              <div class="report-kpi-label">最近录入</div>
+              <div class="report-kpi-val prepay-recent">${rows.length ? esc((rows[0].created_at || "").slice(0, 10)) : "-"}</div>
+              <div class="report-kpi-sub">${rows.length ? esc(rows[0].apartment_name || "") : "暂无记录"}</div>
+            </div>
+          </div>
+          ${rows.length === 0 ? `<div class="empty">暂无客户预存记录，点右上角「＋ 录入预存」手动录入</div>` : `
+            <div class="list">
+              ${rows.map(p => `
+                <div id="prepayments-${p.id}" class="card">
+                  <div class="card-top">
+                    <div class="card-title">🏢 ${esc(p.apartment_name || "未填公寓")}</div>
+                    <span class="amount-pill">${fmtMoneyFull(p.amount)}</span>
+                  </div>
+                  <div class="card-meta">
+                    <span>🆔 公寓 ID：${esc(p.apartment_id || "-")}</span>
+                    <span>🕒 ${esc((p.created_at || "").replace("T", " ").slice(0, 16))}</span>
+                  </div>
+                  ${p.note ? `<div class="card-desc">${esc(p.note)}</div>` : ""}
+                  <div class="card-actions">
+                    <button class="btn btn-ghost btn-sm" onclick="editPrepayment(${p.id})">✏️ 编辑</button>
+                    <button class="btn btn-ghost btn-sm" onclick="deletePrepayment(${p.id})">删除</button>
                   </div>
                 </div>
               `).join("")}
@@ -1934,7 +1999,10 @@
 
     function openContextualAdd() {
       if (CURRENT_VIEW === "after_sales") openAfterSaleModal();
-      else if (CURRENT_VIEW === "customers") openCustomerModal(CUSTOMER_SUBTAB === "B" ? "B" : "A");
+      else if (CURRENT_VIEW === "customers") {
+        if (CUSTOMER_SUBTAB === "prepay") openPrepaymentModal();
+        else openCustomerModal(CUSTOMER_SUBTAB === "B" ? "B" : "A");
+      }
       else if (CURRENT_VIEW === "todos") openTodoModal();
       else showLauncher("create");
     }
@@ -2083,6 +2151,53 @@
         await api("/api/after-sales", { method: "POST", body: JSON.stringify(body) });
         closeModal(); showToast("已添加售后记录"); await loadDashboard();
       });
+    }
+
+    function editPrepayment(id) {
+      const p = (DATA.prepayments || []).find(x => x.id === id);
+      if (p) openPrepaymentModal(p);
+    }
+
+    function openPrepaymentModal(prepayment = null) {
+      const isEdit = !!prepayment;
+      const val = key => esc(isEdit ? (prepayment[key] ?? "") : "");
+      openModal(isEdit ? "编辑客户预存" : "录入客户预存", `
+        <div class="form-group"><label>公寓名称</label>
+          <textarea rows="1" id="f-prepay-apt" class="form-control" placeholder="必填，例如：星辰国际公寓">${val("apartment_name")}</textarea>
+        </div>
+        <div class="form-group"><label>公寓 ID</label>
+          <input id="f-prepay-aptid" class="form-control" value="${val("apartment_id")}" placeholder="必填，系统里的公寓 ID" />
+        </div>
+        <div class="form-group"><label>预存金额（元）</label>
+          <input id="f-prepay-amount" class="form-control" type="number" min="0" step="0.01" value="${isEdit && prepayment.amount ? prepayment.amount : ""}" placeholder="必填，例如：50000" />
+        </div>
+        <div class="form-group"><label>备注</label>
+          <textarea rows="1" id="f-prepay-note" class="form-control" placeholder="选填，如打款渠道、到账日期">${val("note")}</textarea>
+        </div>
+      `, async () => {
+        const body = {
+          apartment_name: document.getElementById("f-prepay-apt").value.trim(),
+          apartment_id: document.getElementById("f-prepay-aptid").value.trim(),
+          amount: parseFloat(document.getElementById("f-prepay-amount").value || "0") || 0,
+          note: document.getElementById("f-prepay-note").value.trim(),
+        };
+        if (!body.apartment_name) return showToast("请填写公寓名称");
+        if (!body.apartment_id) return showToast("请填写公寓 ID");
+        if (!(body.amount > 0)) return showToast("请填写大于 0 的预存金额");
+        if (isEdit) {
+          await api(`/api/prepayments/${prepayment.id}`, { method: "PATCH", body: JSON.stringify(body) });
+          closeModal(); showToast("预存记录已更新");
+        } else {
+          await api("/api/prepayments", { method: "POST", body: JSON.stringify(body) });
+          closeModal(); showToast("已录入客户预存");
+        }
+        await loadDashboard();
+      });
+    }
+
+    function deletePrepayment(id) {
+      if (!confirm("确定删除这条客户预存记录？删除后无法恢复。")) return;
+      return runAction(async () => { await api(`/api/prepayments/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
     }
 
     function editCustomer(id) {
@@ -2266,7 +2381,7 @@
         const state = JSON.parse(sessionStorage.getItem("wb_upgrade"));
         if (!state || state.shell !== PAGE_SHELL || Date.now() - state.at > 60000) return;
         sessionStorage.removeItem("wb_upgrade");
-        if (["A","B","closed"].includes(state.customers)) CUSTOMER_SUBTAB = state.customers;
+        if (["A","B","closed","prepay"].includes(state.customers)) CUSTOMER_SUBTAB = state.customers;
         if (["deals","payments"].includes(state.report)) REPORT_TAB = state.report;
         if (["all","year","month"].includes(state.filter)) REPORT_VIEW = state.filter;
         REPORT_YEAR = state.year;

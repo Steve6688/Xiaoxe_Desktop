@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261225-1635"
+APP_VERSION = "20261225-1708"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -142,6 +142,20 @@ class CustomerUpdate(BaseModel):
     expected_amount: Optional[float] = None
     expected_deal_date: Optional[str] = None
     is_closed: Optional[bool] = None
+
+
+class PrepaymentCreate(BaseModel):
+    apartment_name: str = Field(..., description="公寓名称")
+    apartment_id: str = Field(..., description="公寓 ID")
+    amount: float = Field(..., description="预存金额（元）")
+    note: str = Field("", description="备注")
+
+
+class PrepaymentUpdate(BaseModel):
+    apartment_name: Optional[str] = None
+    apartment_id: Optional[str] = None
+    amount: Optional[float] = None
+    note: Optional[str] = None
 
 
 class ApprovalPushItem(BaseModel):
@@ -351,6 +365,7 @@ def _dashboard_data():
         customers_a = [r for r in active if r["category"] == "A"]
         customers_b = [r for r in active if r["category"] == "B"]
         customers_closed = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE is_closed=1 ORDER BY closed_at DESC, id DESC").fetchall()]
+        prepayments = [dict(r) for r in cur.execute("SELECT * FROM customer_prepayments ORDER BY id DESC").fetchall()]
         approvals = [dict(r) for r in cur.execute("SELECT * FROM approvals ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, submitted_at DESC, id DESC").fetchall()]
         payment_tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC, id DESC").fetchall()]
         settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM app_settings").fetchall()}
@@ -398,6 +413,8 @@ def _dashboard_data():
             "customers_a": len(customers_a),
             "customers_b": len(customers_b),
             "customers_closed": len(customers_closed),
+            "prepayments_count": len(prepayments),
+            "prepayments_total": round(sum(float(x.get("amount") or 0) for x in prepayments), 2),
             "approvals_pending": sum(1 for x in approvals if x["status"] == "pending"),
             "payments_pending": sum(1 for x in payment_tasks if x["status"] == "pending"),
             "due_notes_count": 0,
@@ -411,6 +428,7 @@ def _dashboard_data():
         "customers_a": customers_a,
         "customers_b": customers_b,
         "customers_closed": customers_closed,
+        "prepayments": prepayments,
         "approvals": approvals,
         "approval_groups": approval_groups,
         "payment_tasks": payment_tasks,
@@ -655,6 +673,71 @@ def delete_customer(cid: int):
     with db_cursor() as cur:
         cur.execute("DELETE FROM customers WHERE id = ?", (cid,))
         cur.execute("DELETE FROM follow_up_tasks WHERE customer_id = ?", (cid,))
+    return {"ok": True}
+
+
+# ==================== 3.5 客户预存 ====================
+
+
+@app.get("/api/prepayments", tags=["3.5.客户预存"], dependencies=[Depends(verify_auth)])
+def list_prepayments():
+    with db_cursor() as cur:
+        return [dict(r) for r in cur.execute("SELECT * FROM customer_prepayments ORDER BY id DESC").fetchall()]
+
+
+@app.post("/api/prepayments", tags=["3.5.客户预存"], dependencies=[Depends(verify_auth)])
+def create_prepayment(body: PrepaymentCreate):
+    apt_name = (body.apartment_name or "").strip()
+    apt_id = (body.apartment_id or "").strip()
+    if not apt_name:
+        raise HTTPException(status_code=400, detail="请填写公寓名称")
+    if not apt_id:
+        raise HTTPException(status_code=400, detail="请填写公寓 ID")
+    amount = float(body.amount or 0)
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="预存金额必须大于 0")
+    ts = now_iso()
+    with db_cursor() as cur:
+        cur.execute(
+            "INSERT INTO customer_prepayments (apartment_name, apartment_id, amount, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (apt_name, apt_id, round(amount, 2), (body.note or "").strip(), ts, ts),
+        )
+        row = cur.execute("SELECT * FROM customer_prepayments WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.patch("/api/prepayments/{pid}", tags=["3.5.客户预存"], dependencies=[Depends(verify_auth)])
+def update_prepayment(pid: int, body: PrepaymentUpdate):
+    fields = {}
+    for k in ("apartment_name", "apartment_id", "note"):
+        val = getattr(body, k)
+        if val is not None:
+            fields[k] = val.strip()
+    if fields.get("apartment_name") == "":
+        raise HTTPException(status_code=400, detail="请填写公寓名称")
+    if fields.get("apartment_id") == "":
+        raise HTTPException(status_code=400, detail="请填写公寓 ID")
+    if body.amount is not None:
+        amount = float(body.amount)
+        if amount <= 0:
+            raise HTTPException(status_code=400, detail="预存金额必须大于 0")
+        fields["amount"] = round(amount, 2)
+    if not fields:
+        raise HTTPException(status_code=400, detail="没有需要更新的字段")
+    fields["updated_at"] = now_iso()
+    sets = ", ".join(f"{k} = ?" for k in fields)
+    with db_cursor() as cur:
+        cur.execute(f"UPDATE customer_prepayments SET {sets} WHERE id = ?", (*fields.values(), pid))
+        row = cur.execute("SELECT * FROM customer_prepayments WHERE id = ?", (pid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="预存记录不存在")
+    return dict(row)
+
+
+@app.delete("/api/prepayments/{pid}", tags=["3.5.客户预存"], dependencies=[Depends(verify_auth)])
+def delete_prepayment(pid: int):
+    with db_cursor() as cur:
+        cur.execute("DELETE FROM customer_prepayments WHERE id = ?", (pid,))
     return {"ok": True}
 
 

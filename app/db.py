@@ -190,6 +190,17 @@ def init_db():
         """
         CREATE INDEX IF NOT EXISTS idx_follow_up_due ON follow_up_tasks(is_synced, target_date, id)
         """,
+        f"""
+        CREATE TABLE IF NOT EXISTS customer_prepayments (
+            id {pk},
+            apartment_name TEXT NOT NULL,
+            apartment_id TEXT NOT NULL DEFAULT '',
+            amount REAL NOT NULL DEFAULT 0,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
         """
         CREATE TABLE IF NOT EXISTS app_settings (
             key TEXT PRIMARY KEY,
@@ -241,6 +252,6 @@ def seed_demo_data():
 def clear_all_data():
     """清空所有业务表数据（用于清理早期测试/示例数据）。"""
     with db_cursor() as cur:
-        for tbl in ("urgent_todos", "after_sales", "customers", "approvals", "payment_tasks", "tomorrow_notes", "follow_up_tasks"):
+        for tbl in ("urgent_todos", "after_sales", "customers", "approvals", "payment_tasks", "tomorrow_notes", "follow_up_tasks", "customer_prepayments"):
             cur.execute(f"DELETE FROM {tbl}")
 
