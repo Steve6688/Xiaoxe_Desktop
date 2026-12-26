@@ -1,7 +1,7 @@
 import hashlib
 import os
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Union
 
@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261225-1708"
+APP_VERSION = "20261226-1335"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -57,6 +57,23 @@ def now_iso() -> str:
 
 def today_str() -> str:
     return datetime.now().strftime("%Y-%m-%d")
+
+
+def _beijing_now() -> datetime:
+    """飞书审批的 submitted_at 是北京时间（无时区字符串）；服务端容器是 UTC，
+    7 天窗口必须统一按北京时间计算，否则会差 8 小时。"""
+    return datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
+
+
+def _parse_submitted_at(value: str):
+    """解析 submitted_at，兼容 '2026-12-25 15:16:38' / ISO / 仅日期等格式。"""
+    s = (value or "").strip()
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        return None
 
 
 def verify_auth(
@@ -758,7 +775,8 @@ def list_approvals(status: Optional[str] = None):
 async def push_feishu_approvals(payload: Union[ApprovalPushPayload, ApprovalPushItem]):
     """
     供 WorkBuddy（或开源飞书 MCP）每日 10:00 定时调用：
-    推送近 7 天已发起仍在审批中的「硬件采购V3」申请（支持批量或单条）。
+    只接收近 7 天内发起、且仍在审批中的申请（支持批量或单条）。
+    发起超过 7 天仍标 pending 的，无论本次推送还是库里存量，一律过滤掉。
     """
     if isinstance(payload, ApprovalPushItem):
         items = [payload]
@@ -766,6 +784,17 @@ async def push_feishu_approvals(payload: Union[ApprovalPushPayload, ApprovalPush
     else:
         items = payload.items
         replace_pending = payload.replace_pending
+
+    # 兜底过滤：即使上游同步脚本漏筛，也不让 7 天外发起的未审批单进入工作台。
+    cutoff = _beijing_now() - timedelta(days=7)
+    accepted, filtered_out = [], []
+    for item in items:
+        started = _parse_submitted_at(item.submitted_at)
+        if started and item.status == "pending" and started < cutoff:
+            filtered_out.append({"external_id": item.external_id, "submitted_at": item.submitted_at})
+        else:
+            accepted.append(item)
+    items = accepted
 
     ts = now_iso()
     upserted = 0
@@ -807,6 +836,16 @@ async def push_feishu_approvals(payload: Union[ApprovalPushPayload, ApprovalPush
             )
             upserted += 1
 
+        # 存量兜底：库里遗留的、发起超过 7 天仍为 pending 的记录标记为已结束。
+        expired_marked = []
+        for row in cur.execute(
+            "SELECT id, external_id, submitted_at FROM approvals WHERE status = 'pending'"
+        ).fetchall():
+            started = _parse_submitted_at(row["submitted_at"])
+            if started and started < cutoff:
+                cur.execute("UPDATE approvals SET status = 'approved', synced_at = ? WHERE id = ?", (ts, row["id"]))
+                expired_marked.append(row["external_id"])
+
         if replace_pending and incoming_ids:
             placeholders = ",".join("?" for _ in incoming_ids)
             cur.execute(
@@ -821,9 +860,15 @@ async def push_feishu_approvals(payload: Union[ApprovalPushPayload, ApprovalPush
 
     if items:
         lines = [f"- {i.title} ({i.amount or '无金额'}) | {i.detail or '审批中'}" for i in items[:5]]
-        await notify_feishu_bot(f"收到 {len(items)} 条硬件采购V3待处理审批", lines)
+        await notify_feishu_bot(f"收到 {len(items)} 条近 7 天待处理审批", lines)
 
-    return {"ok": True, "synced_count": upserted, "synced_at": ts}
+    return {
+        "ok": True,
+        "synced_count": upserted,
+        "filtered_out": len(filtered_out),
+        "expired_marked": len(expired_marked),
+        "synced_at": ts,
+    }
 
 
 @app.patch("/api/approvals/{aid}", tags=["5.硬件采购V3审批推送"], dependencies=[Depends(verify_auth)])
