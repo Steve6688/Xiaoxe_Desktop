@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261226-1335"
+APP_VERSION = "20261226-1341"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -383,8 +383,9 @@ def _dashboard_data():
         customers_b = [r for r in active if r["category"] == "B"]
         customers_closed = [dict(r) for r in cur.execute("SELECT * FROM customers WHERE is_closed=1 ORDER BY closed_at DESC, id DESC").fetchall()]
         prepayments = [dict(r) for r in cur.execute("SELECT * FROM customer_prepayments ORDER BY id DESC").fetchall()]
-        approvals = [dict(r) for r in cur.execute("SELECT * FROM approvals ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, submitted_at DESC, id DESC").fetchall()]
-        payment_tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks ORDER BY CASE status WHEN 'pending' THEN 1 ELSE 2 END, due_date ASC, id DESC").fetchall()]
+        # 工作台只呈现「进行中」的事项：已结束审批 / 已回款任务一律不下发（数据仍保留在库里）
+        approvals = [dict(r) for r in cur.execute("SELECT * FROM approvals WHERE status = 'pending' ORDER BY submitted_at DESC, id DESC").fetchall()]
+        payment_tasks = [dict(r) for r in cur.execute("SELECT * FROM payment_tasks WHERE status != 'paid' ORDER BY due_date ASC, id DESC").fetchall()]
         settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM app_settings").fetchall()}
 
     # Group approvals by approval_type (飞书审批类别)

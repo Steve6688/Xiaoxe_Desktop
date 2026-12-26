@@ -1587,14 +1587,14 @@
                 <div class="card">
                   <div class="card-top" style="margin-bottom:8px;">
                     <div class="card-title">🏷️ ${esc(g.approval_type)}</div>
-                    <span class="badge ${g.pending_count > 0 ? "badge-warning" : "badge-success"}">审批中 ${g.pending_count} / 共 ${g.total_count}</span>
+                    <span class="badge badge-warning">审批中 ${g.pending_count}</span>
                   </div>
                   <div class="list">
                     ${g.items.map(a => `
                       <div id="approvals-${a.id}" class="record-row">
                         <div class="card-top">
                           <div style="font-weight:600;">${esc(a.title)}</div>
-                          <span class="badge ${a.status === "pending" ? "badge-warning" : "badge-success"}">${a.status === "pending" ? "审批中" : "已结束"}</span>
+                          <span class="badge badge-warning">审批中</span>
                         </div>
                         <div class="card-meta">
                           ${a.amount ? `<span>💵 ${esc(a.amount)}</span>` : ""}
