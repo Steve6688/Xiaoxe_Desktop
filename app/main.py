@@ -19,7 +19,7 @@ from app.reports import deal_report, payment_report
 
 WORKBENCH_PIN = os.environ.get("WORKBENCH_PIN", "8888")
 WORKBENCH_API_KEY = os.environ.get("WORKBENCH_API_KEY", "wb_sales_2026_secret")
-APP_VERSION = "20261226-1341"
+APP_VERSION = "20261226-1518"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -52,11 +52,12 @@ def on_startup():
 
 
 def now_iso() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    # 统一写入北京时间（容器为 UTC），避免页面上的录入/同步时间少 8 小时
+    return _beijing_now().isoformat(timespec="seconds")
 
 
 def today_str() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
+    return _beijing_now().strftime("%Y-%m-%d")
 
 
 def _beijing_now() -> datetime:

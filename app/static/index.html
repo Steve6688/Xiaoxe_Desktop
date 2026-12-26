@@ -605,6 +605,208 @@
     @media(prefers-reduced-motion:reduce) {
       *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
     }
+
+    /* ==================== CRM 简约主题 ==================== */
+    :root, :root[data-theme="light"] {
+      --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f5f6f8; --border:#e5e7eb;
+      --text:#111827; --text-2:#5b6472; --text-3:#9aa3af;
+      --primary:#2563eb; --primary-soft:#eef4ff;
+      --danger:#dc2626; --danger-soft:#fef2f2;
+      --warning:#b45309; --warning-soft:#fffbeb;
+      --success:#15803d; --success-soft:#f0fdf4;
+      --purple:#6d28d9; --purple-soft:#f5f3ff;
+      --radius:8px; --shadow:none;
+    }
+    [data-theme="dark"] {
+      --bg:#0f1115; --surface:#171a21; --surface-2:#1e222b; --border:#2b313c;
+      --text:#e7e9ee; --text-2:#a4adba; --text-3:#6b7583;
+      --primary:#5b8cff; --primary-soft:#1b2a47;
+      --danger:#f87171; --danger-soft:#3a1e1e; --warning:#fbbf24; --warning-soft:#3a2f16;
+      --success:#34d399; --success-soft:#15342a; --shadow:none;
+    }
+    html, body { font-size:13.5px; background:var(--bg); }
+
+    /* Sidebar: compact CRM navigation */
+    .sidebar { padding:14px 10px; gap:2px; border-right:1px solid var(--border); background:var(--surface); }
+    .brand { padding:2px 8px 14px; font-size:14px; font-weight:650; letter-spacing:-.2px; gap:8px; }
+    .brand-avatar, .login-avatar { box-shadow:none; border:1px solid var(--border); border-radius:8px; }
+    .brand-avatar { width:28px; height:28px; }
+    .sidebar .nav-icon, .mobile-tab-icon, .panel-title .nav-icon {
+      background:transparent!important; color:var(--text-3)!important;
+      width:20px!important; height:20px!important; border-radius:5px!important;
+    }
+    .sidebar .nav-icon svg, .mobile-tab-icon svg { width:15px; height:15px; }
+    .nav-label { gap:8px; }
+    .sidebar .nav-item {
+      position:relative; padding:7px 10px; border-radius:6px; font-size:13px; font-weight:500;
+      color:var(--text-2);
+    }
+    .sidebar .nav-item:hover { background:var(--surface-2); color:var(--text); }
+    .sidebar .nav-item.active { background:var(--primary-soft); color:var(--primary); font-weight:600; }
+    .sidebar .nav-item.active::before {
+      content:""; position:absolute; left:0; top:7px; bottom:7px; width:2px;
+      background:var(--primary); border-radius:2px;
+    }
+    .sidebar .nav-item.active .nav-icon { color:var(--primary)!important; }
+    .sidebar-footer { border-top:1px solid var(--border); padding-top:10px; }
+    .sidebar-footer .btn { border-radius:6px; }
+
+    /* Header */
+    .main { padding:18px 24px 96px; }
+    .topbar {
+      flex-wrap:nowrap; padding-bottom:12px; margin-bottom:16px;
+      border-bottom:1px solid var(--border); gap:12px;
+    }
+    .topbar h2 { font-size:19px; font-weight:650; letter-spacing:-.3px; }
+    .topbar-sub { font-size:12px; color:var(--text-3); margin-top:2px; }
+    .topbar-actions .btn { height:32px; min-width:32px; border-radius:6px; padding:0 10px; font-size:12.5px; }
+    .topbar-actions svg { width:15px; height:15px; }
+    #sync-status { border-radius:6px; border:1px solid var(--border); padding:8px 12px; font-size:12.5px; }
+
+    /* Panels and rows */
+    .panel {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+      padding:12px 14px 14px; box-shadow:none; margin-bottom:14px;
+    }
+    .panel-header { padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--border); }
+    .panel-title { font-size:13.5px; font-weight:650; gap:7px; }
+    .list { gap:6px; }
+    .card, .record-row {
+      background:var(--surface); border:1px solid var(--border); border-radius:6px;
+      padding:9px 11px; box-shadow:none;
+    }
+    .card:hover, .record-row:hover { border-color:#c8d3e6; background:var(--surface-2); }
+    .card-title { font-size:13.5px; font-weight:600; }
+    .card-meta { font-size:12px; color:var(--text-2); gap:3px 10px; }
+    .card-desc { font-size:12.5px; color:var(--text-2); }
+    .card-follow {
+      color:var(--warning); background:var(--warning-soft); border:1px solid transparent;
+      border-radius:5px; padding:5px 8px; font-size:12.5px; font-weight:500;
+    }
+    .card-actions { gap:5px; margin-top:7px; }
+    .empty { color:var(--text-3); padding:22px 12px; font-size:12.5px; }
+
+    /* Buttons, badges, pills */
+    .btn { border-radius:6px; padding:7px 12px; font-weight:500; transition:none; white-space:nowrap; }
+    .btn:active, .metrics button:active, .shortcuts button:active, .fab:active { transform:none; }
+    .btn-ghost { background:var(--surface); border-color:var(--border); }
+    .btn-ghost:hover { border-color:#c8d3e6; background:var(--surface-2); }
+    .btn-sm { padding:4px 9px; font-size:12px; border-radius:6px; min-height:0; }
+    .badge {
+      font-size:11px; font-weight:500; padding:2px 7px; border-radius:4px;
+      background:var(--surface-2); color:var(--text-2); border:1px solid var(--border);
+    }
+    .nav-item.active .badge { background:var(--primary); color:#fff; border-color:transparent; }
+    .badge-danger { color:#b91c1c; background:#fef2f2; border-color:#fecaca; }
+    .badge-warning { color:#b45309; background:#fffbeb; border-color:#fde68a; }
+    .badge-success { color:#15803d; background:#f0fdf4; border-color:#bbf7d0; }
+    .badge-primary { color:var(--primary); background:var(--primary-soft); border-color:#dbeafe; }
+    .badge-purple { color:var(--purple); background:var(--purple-soft); border-color:#e9d5ff; }
+    [data-theme="dark"] .badge-danger, [data-theme="dark"] .badge-warning,
+    [data-theme="dark"] .badge-success, [data-theme="dark"] .badge-primary,
+    [data-theme="dark"] .badge-purple { background:var(--surface-2); border-color:var(--border); }
+    .amount-pill, [data-theme="dark"] .amount-pill {
+      background:var(--surface-2); color:var(--text); border:1px solid var(--border);
+      border-radius:6px; padding:2px 8px; font-size:14px; font-weight:650; letter-spacing:0;
+    }
+    .phone-chip { background:var(--primary-soft); color:var(--primary); border-radius:4px; font-size:11.5px; }
+
+    /* Tabs: underline style */
+    .sub-tabs {
+      gap:0; flex-wrap:nowrap; overflow-x:auto; margin-bottom:14px;
+      border-bottom:1px solid var(--border); padding-bottom:0;
+    }
+    .sub-tabs::-webkit-scrollbar { display:none; }
+    .sub-tab {
+      border:0; border-bottom:2px solid transparent; border-radius:0;
+      background:transparent; color:var(--text-2); padding:8px 14px;
+      font-size:12.5px; font-weight:500; white-space:nowrap; flex-shrink:0; flex-grow:0;
+    }
+    .sub-tab:hover { color:var(--text); }
+    .sub-tab.active { background:transparent; color:var(--primary); border-bottom-color:var(--primary); font-weight:600; }
+
+    /* KPI strips */
+    .forecast {
+      background:var(--surface); color:var(--text); border:1px solid var(--border);
+      border-radius:var(--radius); padding:13px 16px; box-shadow:none; margin-bottom:12px;
+    }
+    .forecast svg { display:none; }
+    .forecast-date { color:var(--text-3); font-size:12px; font-weight:500; margin-bottom:10px; letter-spacing:0; }
+    .amounts { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .amounts button {
+      display:block; width:100%; text-align:left; background:var(--surface-2);
+      border:1px solid var(--border); border-radius:6px; padding:9px 12px;
+      text-shadow:none; font-size:12px;
+    }
+    .amounts button:hover span { text-decoration:none; color:var(--primary); }
+    .amounts span { font-size:12px; color:var(--text-2); }
+    .amounts strong { font-size:23px; font-weight:650; letter-spacing:-.4px; line-height:1.35; }
+    .amounts small { opacity:1; color:var(--text-3); font-size:11.5px; }
+    .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0 0 14px; }
+    .metrics button {
+      display:flex; flex-direction:column; align-items:flex-start; gap:2px;
+      padding:10px 13px; border:1px solid var(--border); border-radius:var(--radius);
+      background:var(--surface); box-shadow:none; font-size:12px; color:var(--text-2);
+      transition:none;
+    }
+    .metrics .nav-icon { display:none; }
+    .metrics strong { font-size:22px; font-weight:650; color:var(--text); letter-spacing:-.3px; }
+    .metrics button:hover { border-color:var(--primary); }
+    .dash-grid { gap:14px; }
+
+    /* Todo groups, reports */
+    .todo-group, .todo-group-summary-item { border-radius:6px; }
+    .todo-group-head { background:var(--surface); border-bottom:1px solid var(--border); padding:8px 11px; }
+    .todo-group-head:hover { background:var(--surface-2); }
+    .todo-group-dot { width:7px; height:7px; border-radius:2px; }
+    .todo-group-name { font-size:12.5px; font-weight:650; }
+    .todo-group-summary-item { background:var(--surface); font-size:12px; }
+    .todo-group-summary-item.active { background:var(--primary-soft); }
+    .report-kpi { background:var(--surface); border-radius:6px; border:1px solid var(--border); padding:9px 12px; }
+    .report-kpi-val { font-size:20px; font-weight:650; }
+    .report-toolbar select, .report-toolbar input, .form-control, .pin-input,
+    .quick-dates button, .report-note, pre.code-box { border-radius:6px; }
+    .trend-bar { background:var(--primary); border-radius:3px; }
+    .trend-bar-wrap.current .trend-bar { background:var(--danger); }
+    .ledger-table th { color:var(--text-3); font-weight:600; }
+    .report-section-title { font-size:13px; }
+    .report-note { border-style:solid; }
+
+    /* Overlays */
+    .fab { border-radius:8px; padding:9px 14px; font-size:12.5px; font-weight:600; box-shadow:0 2px 8px #1118271a; }
+    .modal, dialog { border-radius:10px; box-shadow:0 12px 40px #11182733; }
+    dialog::backdrop, .modal-backdrop { backdrop-filter:none; background:#12162e66; }
+    dialog[open], .open .modal, .view-bounce { animation:none; }
+    .mobile-tab.active .mobile-tab-icon { animation:none; transform:none; }
+    .shortcuts button { border-radius:8px; background:var(--surface-2); }
+    .shortcuts svg { color:var(--primary); }
+    #toast { border-radius:6px; background:#1f2937; padding:8px 14px; font-size:12.5px; }
+    .mobile-nav { border-radius:10px; box-shadow:0 2px 10px #11182714; }
+    .mobile-nav-pill { border-radius:8px; }
+    .mobile-tab { font-size:11px; font-weight:500; }
+    .mobile-tab .mobile-tab-icon { width:26px; height:26px; border-radius:6px; }
+    .found { outline:2px solid var(--primary); }
+
+    @media(max-width:900px) {
+      .main { padding:calc(12px + env(safe-area-inset-top, 0px)) 12px calc(136px + var(--safe-bottom)); }
+      .topbar h2 { font-size:18px; }
+      .topbar-actions .btn { height:32px; border-radius:6px; padding:0 9px; }
+      .panel { padding:11px 12px 12px; border-radius:8px; }
+      .btn-sm { min-height:30px; font-size:12px; border-radius:6px; }
+      .modal { border-radius:12px 12px 0 0; }
+      dialog { border-radius:12px 12px 0 0; }
+      .sub-tab { font-size:12.5px; padding:8px 12px; }
+      .metrics { gap:6px; }
+      .metrics button { padding:9px 8px; border-radius:6px; }
+      .metrics strong { font-size:19px; }
+    }
+    @media(max-width:650px) {
+      .forecast { padding:12px; border-radius:8px; }
+      .forecast-date { font-size:11.5px; margin-bottom:9px; }
+      .amounts { width:100%; gap:8px; }
+      .amounts strong { font-size:19px; }
+      .metrics strong { font-size:18px; }
+    }
   </style>
 </head>
 <body>
@@ -698,8 +900,8 @@
         </span>
       </div>
       <div class="sidebar-footer">
-        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="toggleTheme()">🌗 主题</button>
-        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="loadDashboard(true)">🔄 刷新</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="toggleTheme()">主题</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1" onclick="loadDashboard(true)">刷新</button>
       </div>
     </aside>
 
@@ -788,21 +990,21 @@
 
 
     const PRIORITY_META = {
-      high: { label: "紧急", emoji: "🔥", badge: "badge-danger" },
-      medium: { label: "重要", emoji: "⭐", badge: "badge-warning" },
-      low: { label: "普通", emoji: "🌱", badge: "badge-primary" },
+      high: { label: "紧急", badge: "badge-danger" },
+      medium: { label: "重要", badge: "badge-warning" },
+      low: { label: "普通", badge: "badge-primary" },
     };
     function priorityMeta(p) {
       return PRIORITY_META[p] || PRIORITY_META.low;
     }
     function priorityBadge(p) {
       const meta = priorityMeta(p);
-      return `<span class="badge ${meta.badge}">${meta.emoji} ${meta.label}</span>`;
+      return `<span class="badge ${meta.badge}">${meta.label}</span>`;
     }
     function priorityPicker(selected = "high") {
       return `<div class="priority-picker" id="f-priority-picker">${Object.entries(PRIORITY_META).map(([value, meta]) => `
         <button type="button" class="priority-option ${value === selected ? "active" : ""}" data-priority="${value}" onclick="selectPriority(this)">
-          <span class="prio-emoji">${meta.emoji}</span><span>${meta.label}</span>
+          <span>${meta.label}</span>
         </button>`).join("")}</div>`;
     }
     function selectPriority(btn) {
@@ -1253,7 +1455,7 @@
     function phoneActions(phone) {
       if (!phone) return "";
       return `
-        <a class="phone-chip" href="tel:${esc(phone)}">📞 ${esc(phone)}</a>
+        <a class="phone-chip" href="tel:${esc(phone)}">${esc(phone)}</a>
         <button class="btn btn-ghost btn-sm" data-phone="${esc(phone)}" onclick="copyText(this.dataset.phone,'电话已复制')">复制</button>
       `;
     }
@@ -1307,21 +1509,6 @@
       const s = DATA.summary;
       return `
         <section class="forecast" aria-label="本月业务预测">
-          <svg viewBox="0 0 520 180" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-            <defs>
-              <linearGradient id="sky" x2="1" y2=".4"><stop stop-color="#5557ce"/><stop offset=".66" stop-color="#8d8fe8"/><stop offset="1" stop-color="#ffbfaa"/></linearGradient>
-              <linearGradient id="haze"><stop stop-color="#4445b5"/><stop offset="1" stop-color="#4445b5" stop-opacity="0"/></linearGradient>
-            </defs>
-            <path fill="url(#sky)" d="M0 0h520v180H0z"/>
-            <circle fill="#fff1ce" cx="434" cy="65" r="28"/>
-            <circle fill="none" stroke="#fff3da" opacity=".38" cx="434" cy="65" r="36"/>
-            <path fill="#ada2dc" d="M0 157L300 71 355 91 403 79 461 98 520 55V180H0Z"/>
-            <path fill="#7975cd" d="M0 160Q146 63 284 100T460 101L520 77V180H0Z"/>
-            <path fill="#5657b8" d="M0 125Q206 89 302 125T520 96V180H0Z"/>
-            <path fill="#373c98" d="M0 140Q126 117 257 151T520 125V180H0Z"/>
-            <path fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" d="M335 47q6 -2 10 4 3 -6 9 -7m10 -12q4 -1 7 3 2 -4 6 -4"/>
-            <path fill="url(#haze)" d="M0 0h360v180H0z"/>
-          </svg>
           <div class="forecast-date">${esc(DATA.today.slice(0,4))} 年 ${Number(DATA.today.slice(5,7))} 月 · 业务预测</div>
           <div class="amounts">
             ${[["deal","成交"],["payment","回款"]].map(([key,label])=>{
@@ -1334,7 +1521,7 @@
         </section>
         <div class="metrics">
           ${[["todos","待办",s.urgent_pending],["approvals","待审批",s.approvals_pending],["payments","待回款",s.payments_pending],["customers","A 类客户",s.customers_a]].map(([key,label,count])=>
-            `<button onclick="openMetric('${key}')">${ICONS[key]}<span>${label}</span><strong>${count}</strong></button>`).join("")}
+            `<button onclick="openMetric('${key}')"><span>${label}</span><strong>${count}</strong></button>`).join("")}
         </div>
         <div class="dash-grid">
           <div>
@@ -1443,7 +1630,7 @@
               ${items.map(a => `
                 <div id="after_sales-${a.id}" class="card">
                   <div class="card-top">
-                    <div class="card-title">🏢 ${esc(a.apartment_name)} · ${esc(a.contact_name)}</div>
+                    <div class="card-title">${esc(a.apartment_name)} · ${esc(a.contact_name)}</div>
                     <span class="badge ${statusClass[a.status] || ""}">${statusText[a.status] || a.status}</span>
                   </div>
                   <div class="card-meta">${phoneActions(a.phone)}</div>
@@ -1494,17 +1681,17 @@
                   <div class="card-desc">${esc(c.project_intro || "暂无项目介绍")}</div>
                   ${(c.unit_count || c.expected_amount || c.expected_deal_date) ? `
                     <div class="card-meta">
-                      ${c.unit_count ? `<span>🏠 ${c.unit_count} 套</span>` : ""}
+                      ${c.unit_count ? `<span>${c.unit_count} 套</span>` : ""}
                       ${c.expected_amount ? `<span class="amount-pill" style="font-size:13px;padding:2px 9px;">${fmtMoneyFull(c.expected_amount)}</span>` : ""}
-                      ${c.expected_deal_date ? `<span>📅 预计 ${esc(c.expected_deal_date)}</span>` : ""}
+                      ${c.expected_deal_date ? `<span>预计 ${esc(c.expected_deal_date)}</span>` : ""}
                     </div>
                   ` : ""}
-                  ${c.follow_up ? `<div class="card-follow">📌 待跟进：${esc(c.follow_up)}</div>` : ""}
+                  ${c.follow_up ? `<div class="card-follow">待跟进：${esc(c.follow_up)}</div>` : ""}
                   <div class="card-actions">
                     ${!c.is_closed && c.category === "A" ? `<button class="btn btn-success btn-sm" onclick="closeCustomer(${c.id})">标记成交并归档</button>` : ""}
-                    ${!c.is_closed && c.category === "B" ? `<button class="btn btn-primary btn-sm" onclick="upgradeCustomer(${c.id})">⬆️ 升为 A 类</button>` : ""}
-                    ${c.is_closed ? `<button class="btn btn-ghost btn-sm" onclick="reopenCustomer(${c.id})">↩️ 恢复到列表</button>` : ""}
-                    <button class="btn btn-ghost btn-sm" onclick="editCustomer(${c.id})">✏️ 编辑</button>
+                    ${!c.is_closed && c.category === "B" ? `<button class="btn btn-primary btn-sm" onclick="upgradeCustomer(${c.id})">升级为 A 类</button>` : ""}
+                    ${c.is_closed ? `<button class="btn btn-ghost btn-sm" onclick="reopenCustomer(${c.id})">恢复到列表</button>` : ""}
+                    <button class="btn btn-ghost btn-sm" onclick="editCustomer(${c.id})">编辑</button>
                     <button class="btn btn-ghost btn-sm" onclick="deleteCustomer(${c.id})">删除</button>
                   </div>
                 </div>
@@ -1547,16 +1734,16 @@
               ${rows.map(p => `
                 <div id="prepayments-${p.id}" class="card">
                   <div class="card-top">
-                    <div class="card-title">🏢 ${esc(p.apartment_name || "未填公寓")}</div>
+                    <div class="card-title">${esc(p.apartment_name || "未填公寓")}</div>
                     <span class="amount-pill">${fmtMoneyFull(p.amount)}</span>
                   </div>
                   <div class="card-meta">
-                    <span>🆔 公寓 ID：${esc(p.apartment_id || "-")}</span>
-                    <span>🕒 ${esc((p.created_at || "").replace("T", " ").slice(0, 16))}</span>
+                    <span>公寓 ID：${esc(p.apartment_id || "-")}</span>
+                    <span>录入：${esc((p.created_at || "").replace("T", " ").slice(0, 16))}</span>
                   </div>
                   ${p.note ? `<div class="card-desc">${esc(p.note)}</div>` : ""}
                   <div class="card-actions">
-                    <button class="btn btn-ghost btn-sm" onclick="editPrepayment(${p.id})">✏️ 编辑</button>
+                    <button class="btn btn-ghost btn-sm" onclick="editPrepayment(${p.id})">编辑</button>
                     <button class="btn btn-ghost btn-sm" onclick="deletePrepayment(${p.id})">删除</button>
                   </div>
                 </div>
@@ -1586,7 +1773,7 @@
               ${groups.map(g => `
                 <div class="card">
                   <div class="card-top" style="margin-bottom:8px;">
-                    <div class="card-title">🏷️ ${esc(g.approval_type)}</div>
+                    <div class="card-title">${esc(g.approval_type)}</div>
                     <span class="badge badge-warning">审批中 ${g.pending_count}</span>
                   </div>
                   <div class="list">
@@ -1597,14 +1784,14 @@
                           <span class="badge badge-warning">审批中</span>
                         </div>
                         <div class="card-meta">
-                          ${a.amount ? `<span>💵 ${esc(a.amount)}</span>` : ""}
-                          ${a.apartment_name ? `<span>🏢 ${esc(a.apartment_name)}</span>` : ""}
-                          <span>🕒 发起：${esc(a.submitted_at)}</span>
+                          ${a.amount ? `<span>金额 ${esc(a.amount)}</span>` : ""}
+                          ${a.apartment_name ? `<span>公寓 ${esc(a.apartment_name)}</span>` : ""}
+                          <span>发起：${esc(a.submitted_at)}</span>
                         </div>
                         ${a.detail ? `<div class="card-desc">${esc(a.detail)}</div>` : ""}
                         <div class="card-actions">
                           <button class="btn ${a.is_followed ? "btn-success" : "btn-ghost"} btn-sm" onclick="toggleApprovalFollow(${a.id}, ${!a.is_followed})">
-                            ${a.is_followed ? "✅ 已催办跟进" : "🔔 标记已催办"}
+                            ${a.is_followed ? "已催办" : "标记催办"}
                           </button>
                           ${a.feishu_url ? `<button class="btn btn-ghost btn-sm" data-url="${esc(a.feishu_url)}" onclick="openFeishuApproval(this.dataset.url)">打开飞书审批 ↗</button>` : ""}
                         </div>
@@ -1631,7 +1818,7 @@
               ${groups.map(g => `
                 <div class="card">
                   <div class="card-top" style="margin-bottom:8px;">
-                    <div class="card-title">🏢 ${esc(g.customer_name)}</div>
+                    <div class="card-title">${esc(g.customer_name)}</div>
                     <span class="badge ${g.pending_count > 0 ? "badge-danger" : "badge-success"}">待回款 ${g.pending_count} 项</span>
                   </div>
                   <div class="list">
@@ -1642,15 +1829,15 @@
                           ${t.amount ? `<span class="amount-pill ${t.status === "paid" ? "paid" : ""}">${esc(t.amount)}</span>` : ""}
                         </div>
                         <div class="card-meta" style="margin-top:0;">
-                          ${t.due_date ? `<span>📅 截止：${esc(t.due_date)}</span>` : ""}
-                          <span>💰 预计回款：${t.expected_pay_date ? esc(t.expected_pay_date) : "未设置"}</span>
-                          ${t.note ? `<span>💬 ${esc(t.note)}</span>` : ""}
+                          ${t.due_date ? `<span>截止：${esc(t.due_date)}</span>` : ""}
+                          <span>预计回款：${t.expected_pay_date ? esc(t.expected_pay_date) : "未设置"}</span>
+                          ${t.note ? `<span>备注：${esc(t.note)}</span>` : ""}
                         </div>
                         <div class="card-actions" style="margin-top:2px;">
                           <button class="btn ${t.status === "paid" ? "btn-ghost" : "btn-success"} btn-sm" onclick="togglePaymentStatus(${t.id}, '${t.status === "paid" ? "pending" : "paid"}')">
-                            ${t.status === "paid" ? "已回款 ↩️" : "标记已回款"}
+                            ${t.status === "paid" ? "已回款" : "标记已回款"}
                           </button>
-                          <button class="btn btn-ghost btn-sm" data-date="${esc(t.expected_pay_date)}" onclick="editPaymentDate(${t.id}, this.dataset.date)">✏️ 预计回款时间</button>
+                          <button class="btn btn-ghost btn-sm" data-date="${esc(t.expected_pay_date)}" onclick="editPaymentDate(${t.id}, this.dataset.date)">预计回款时间</button>
                           ${t.feishu_url ? `<a class="btn btn-ghost btn-sm" href="${esc(t.feishu_url)}" target="_blank">打开飞书任务 ↗</a>` : ""}
                         </div>
                       </div>
@@ -1767,7 +1954,7 @@
               ${Array.from({ length: 12 }, (_, i) => String(i + 1)).map(m => `<option value="${m}" ${REPORT_MONTH === m ? "selected" : ""}>${m} 月</option>`).join("")}
             </select>
           ` : ""}
-          <button class="btn btn-ghost btn-sm" onclick="loadReport(REPORT_TAB)">🔄 刷新</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadReport(REPORT_TAB)">刷新</button>
         </div>
       `;
     }
@@ -1777,8 +1964,8 @@
       const data = REPORT_CACHE[tab];
       const tabHtml = `
         <div class="sub-tabs">
-          <button class="sub-tab ${tab === "deals" ? "active" : ""}" onclick="switchReportTab('deals')">📈 未成交客户台账</button>
-          <button class="sub-tab ${tab === "payments" ? "active" : ""}" onclick="switchReportTab('payments')">💰 回款台账</button>
+          <button class="sub-tab ${tab === "deals" ? "active" : ""}" onclick="switchReportTab('deals')">未成交客户台账</button>
+          <button class="sub-tab ${tab === "payments" ? "active" : ""}" onclick="switchReportTab('payments')">回款台账</button>
         </div>
       `;
       if (!data) {
@@ -1788,22 +1975,22 @@
       const kpis = tab === "deals" ? `
         <div class="report-kpis">
           <div class="report-kpi">
-            <div class="report-kpi-label">📅 本月预计成交</div>
+            <div class="report-kpi-label">本月预计成交</div>
             <div class="report-kpi-val primary">${fmtMoney(data.current_month_amount)}</div>
             <div class="report-kpi-sub">${data.current_month} · 含逾期 ${fmtMoney(data.overdue_amount)}</div>
           </div>
           <div class="report-kpi">
-            <div class="report-kpi-label">⏭ 下月预计成交</div>
+            <div class="report-kpi-label">下月预计成交</div>
             <div class="report-kpi-val success">${fmtMoney(data.next_month_amount)}</div>
             <div class="report-kpi-sub">按下月客户预计成交时间汇总</div>
           </div>
           <div class="report-kpi">
-            <div class="report-kpi-label">⚡ 逾期未成交</div>
+            <div class="report-kpi-label">逾期未成交</div>
             <div class="report-kpi-val danger">${fmtMoney(data.overdue_amount)}</div>
             <div class="report-kpi-sub">${data.overdue_count} 户 · 已计入本月</div>
           </div>
           <div class="report-kpi">
-            <div class="report-kpi-label">🏢 台账客户 / 套数</div>
+            <div class="report-kpi-label">台账客户 / 套数</div>
             <div class="report-kpi-val">${data.total_count} 户 / ${data.total_units} 套</div>
             <div class="report-kpi-sub">金额合计 ${fmtMoneyFull(data.total_amount)}</div>
           </div>
@@ -1811,22 +1998,22 @@
       ` : `
         <div class="report-kpis">
           <div class="report-kpi">
-            <div class="report-kpi-label">📅 本月预计回款</div>
+            <div class="report-kpi-label">本月预计回款</div>
             <div class="report-kpi-val primary">${fmtMoney(data.current_month_amount)}</div>
             <div class="report-kpi-sub">${data.current_month} · 含逾期 ${fmtMoney(data.overdue_amount)}</div>
           </div>
           <div class="report-kpi">
-            <div class="report-kpi-label">⏭ 下月预计回款</div>
+            <div class="report-kpi-label">下月预计回款</div>
             <div class="report-kpi-val success">${fmtMoney(data.next_month_amount)}</div>
             <div class="report-kpi-sub">按下月预计回款时间汇总</div>
           </div>
           <div class="report-kpi">
-            <div class="report-kpi-label">⚡ 逾期未回款</div>
+            <div class="report-kpi-label">逾期未回款</div>
             <div class="report-kpi-val danger">${fmtMoney(data.overdue_amount)}</div>
             <div class="report-kpi-sub">${data.overdue_count} 项 · 已计入本月</div>
           </div>
           <div class="report-kpi">
-            <div class="report-kpi-label">🏢 涉及客户 / 任务</div>
+            <div class="report-kpi-label">涉及客户 / 任务</div>
             <div class="report-kpi-val">${data.customers.length} 户 / ${data.total_count} 项</div>
             <div class="report-kpi-sub">金额合计 ${fmtMoneyFull(data.total_amount)}</div>
           </div>
@@ -1834,7 +2021,7 @@
       `;
 
       const trendHtml = `
-        <div class="report-section-title">📊 未来 12 个月预计${tab === "deals" ? "成交" : "回款"}趋势</div>
+        <div class="report-section-title">未来 12 个月预计${tab === "deals" ? "成交" : "回款"}趋势</div>
         ${renderTrend(data.trend, data.current_month)}
       `;
 
@@ -1854,7 +2041,7 @@
     function renderDealLedger(data) {
       const rows = data.items;
       return `
-        <div class="report-section-title">📋 未成交客户台账（${rows.length} 户）</div>
+        <div class="report-section-title">未成交客户台账（${rows.length} 户）</div>
         ${data.excluded_count ? `<div class="report-note">已隐藏 ${data.excluded_count} 户未填套数/金额的客户（不计入统计）</div>` : ""}
         ${rows.length === 0 ? `<div class="ledger-empty">当前筛选条件下暂无未成交客户</div>` : `
           <div class="ledger-wrap">
@@ -1890,7 +2077,7 @@
     function renderPaymentLedger(data) {
       const customers = data.customers;
       return `
-        <div class="report-section-title">📋 按客户汇总未回款（${customers.length} 户）</div>
+        <div class="report-section-title">按客户汇总未回款（${customers.length} 户）</div>
         ${customers.length === 0 ? `<div class="ledger-empty">当前筛选条件下暂无待回款客户</div>` : `
           <div class="ledger-wrap">
             <table class="ledger-table">
@@ -1966,7 +2153,7 @@
         </div>
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">🔗 飞书同步接口信息</div>
+            <div class="panel-title">飞书同步接口信息</div>
             <a class="btn btn-primary btn-sm" href="/docs" target="_blank">打开交互式 Swagger 文档 ↗</a>
           </div>
           <div class="card-meta" style="margin-bottom:10px;">
@@ -1984,7 +2171,7 @@
 
         <div class="panel">
           <div class="panel-header">
-            <div class="panel-title">🔔 可选：飞书群机器人推送转发</div>
+            <div class="panel-title">可选：飞书群机器人推送转发</div>
           </div>
           <div class="form-group">
             <label>当 WorkBuddy 推送新审批或待回款任务时，自动转发提醒到你的飞书机器人 Webhook（留空则不转发）</label>
@@ -2296,13 +2483,13 @@
       return runAction(async () => { await api(`/api/after-sales/${id}`, { method: "DELETE" }); showToast("已删除"); await loadDashboard(); });
     }
     function closeCustomer(id) {
-      return runAction(async () => { await api(`/api/customers/${id}/close`, { method: "POST" }); showToast("恭喜成交！已移入归档 🎉"); await loadDashboard(); });
+      return runAction(async () => { await api(`/api/customers/${id}/close`, { method: "POST" }); showToast("已成交并归档"); await loadDashboard(); });
     }
     function reopenCustomer(id) {
       return runAction(async () => { await api(`/api/customers/${id}/reopen`, { method: "POST" }); showToast("已恢复到客户列表"); await loadDashboard(); });
     }
     function upgradeCustomer(id) {
-      return runAction(async () => { await api(`/api/customers/${id}/upgrade`, { method: "POST" }); showToast("已升级为 A 类客户 🔥"); await loadDashboard(); });
+      return runAction(async () => { await api(`/api/customers/${id}/upgrade`, { method: "POST" }); showToast("已升级为 A 类客户"); await loadDashboard(); });
     }
     function deleteCustomer(id) {
       if (!confirm("确定删除这条客户及其跟进信息？删除后无法恢复。")) return;
@@ -2312,7 +2499,7 @@
       return runAction(async () => { await api(`/api/approvals/${id}`, { method: "PATCH", body: JSON.stringify({ is_followed }) }); showToast(is_followed ? "已标记催办" : "已取消标记"); await loadDashboard(); });
     }
     function togglePaymentStatus(id, status) {
-      return runAction(async () => { await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast(status === "paid" ? "已标记回款 ✅" : "已恢复待回款"); await loadDashboard(); });
+      return runAction(async () => { await api(`/api/payment-tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }); showToast(status === "paid" ? "已标记回款" : "已恢复待回款"); await loadDashboard(); });
     }
     function editPaymentDate(id, current) {
       openModal("设置预计回款时间", `
